@@ -122,7 +122,7 @@ static esp_err_t json_status(httpd_req_t *req)
       "\"testing\":%u,\"server\":\"%s\",\"fallback\":%u,\"recovering\":%u,\"recoveries\":%u,"
       "\"kissReady\":%u,\"digiTx\":%u,\"kissTx\":%u,\"kissConnected\":%u,\"rfPositions\":%u,"
       "\"noise\":%u,\"heap\":%u,\"stage\":%u,\"usb_rc\":%d,\"updating\":%u,\"heard\":[",
-      config.call,esp_app_get_description()->version,tick_ms()/1000,stats.rx,stats.wifi,stats.is,
+      config.call,esp_app_get_description()->version,tick_ms()/1000LL,stats.rx,stats.wifi,stats.is,
       stats.audio_seconds,stats.usb_starts,stats.wifi_losses,stats.sessions,
       stats.peak,stats.rms,stats.clip_ppm,stats.dcd,stats.idle,stats.audio_errors,stats.good,
       stats.bad,stats.sent,stats.blocked,stats.duplicates,stats.dropped,stats.tx,stats.tx_active,
@@ -197,7 +197,7 @@ static esp_err_t json_activity(httpd_req_t *req)
         log_entry_t e;
         if (!read_log(i,&e)) break;
         int n=snprintf(buf,sizeof buf,"%s{\"age\":%lld,\"path\":\"%s\",\"reason\":\"%s\",\"line\":\"",
-                   i?",":"",(now-e.at)/1000,e.path,e.reason);
+                   i?",":"",(now-e.at)/1000LL,e.path,e.reason);
         quote_bytes(buf+n,e.line);
         strcat(buf,"\"}");
         if (httpd_resp_sendstr_chunk(req,buf)!=ESP_OK) return ESP_FAIL;
@@ -211,7 +211,7 @@ static esp_err_t json_activity(httpd_req_t *req)
         quote_bytes(text,m.text);
         snprintf(buf,sizeof buf,"%s{\"age\":%lld,\"peer\":\"%s\",\"rf\":%u,\"state\":%u,"
                  "\"ticket\":%u,\"attempts\":%u,\"id\":\"%s\",\"text\":\"%s\"}",
-                 comma?",":"",(now-m.at)/1000,m.peer,m.rf,m.state,m.ticket,
+                 comma?",":"",(now-m.at)/1000LL,m.peer,m.rf,m.state,m.ticket,
                  m.state==RECEIVED?0:m.attempts,m.id,text);
         if (httpd_resp_sendstr_chunk(req,buf)!=ESP_OK) return ESP_FAIL;
         comma=true;
