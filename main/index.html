@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10242c">
+<meta name="robots" content="noindex,nofollow">
+<title>AIOCgate · APRS station</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2310242c'/%3E%3Cpath d='M4 17h5l4-9 5 16 4-10 2 3h4' stroke='%2356e6c6' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<style>
+
+:root{--ink:#172e37;--muted:#586f79;--line:#dde6e8;--teal:#007867;--mint:#53e0bf;--rail:212px;--pad:clamp(20px,2.7vw,44px);--gap:20px;--rx:#008a76;--is:#576bdc;--tx:#cc6b1b;color:var(--ink);background:#f3f6f7;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}button,input,select{font:inherit;color:inherit}button,a,input,select{touch-action:manipulation}
+button,.go,.credit a,nav a{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none}
+button{background:var(--teal);color:white;min-height:40px;padding:8px 15px;border:1px solid transparent;font-size:14px;font-weight:600;border-radius:8px}
+button.soft{background:white;border-color:#cddadd;color:var(--ink)}button:hover:not(:disabled){filter:brightness(.94)}
+button:disabled{opacity:.52;cursor:default}input,select{display:block;width:100%;min-height:43px;padding:8px 11px;background:white;border-radius:7px;border:1px solid #bdced2;font-weight:400;font-size:15px;min-width:0}
+input::placeholder{color:#6b8088}input[type=search]{width:210px;max-width:100%}input:focus,select:focus{border-color:var(--teal)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,#graphs:focus-visible{outline:3px solid #15a699;outline-offset:3px}main:focus{outline:none}
+label{display:block;font-weight:600;font-size:14px;min-width:0}label input,label select{margin-top:5px}
+small,.hint,footer,.level span,.kv span,#location p{font-size:13px;font-weight:400;color:var(--muted)}
+small{display:block;margin-top:5px}label small#length{float:right;margin:0}
+.hint:empty,#msg:empty,#mailCount:empty,[hidden]{display:none!important}.hint{line-height:1.55}.hint a,.go{color:var(--teal)}.go{font-weight:600;font-size:14px}.go:hover{text-decoration:underline}
+h1,.brand,h2{font-weight:650;letter-spacing:-.03em;line-height:1.25}h1{font-size:29px}h2{font-size:18px;letter-spacing:-.02em}
+.icon,.mark{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.skip{position:fixed;left:8px;top:-150px;background:white;color:var(--teal);padding:10px;z-index:40}.skip:focus{top:8px}
+aside{position:fixed;inset:0 auto 0 0;width:var(--rail);background:#10262e;color:#b9cbd0;padding:0 14px;display:flex;flex-direction:column;overflow:auto;z-index:20}
+.brand{font-size:21px;color:#fff;display:flex;align-items:center;gap:9px;min-height:78px;padding:0 12px}.mark{width:31px;height:31px;color:var(--mint);stroke-width:2.4}
+.group{margin:23px 13px 10px;color:#91a9af;letter-spacing:.13em;font-weight:600;font-size:11px;text-transform:uppercase}
+nav{flex:1;padding-bottom:24px}nav a{color:inherit;width:100%;justify-content:start;padding:12px 13px;gap:13px;font-size:14px;line-height:22px;border-radius:8px;margin:2px 0;font-weight:500}
+nav a:hover,.credit a:hover{color:white;background:#19353e}nav a[aria-current]{background:#1b4549;color:#80efce;font-weight:600}#mailCount{margin-left:auto;font-size:12px;color:#b1ccce}
+.credit{border-top:1px solid #294048;padding:20px 10px 24px;font-size:13px}.credit span{display:block;color:#9bb2b8;font-size:12px}
+.credit a{color:#ecf7f7;padding:4px 0;font-weight:550}.credit svg{width:16px;height:16px}.credit .coffee{margin-top:9px;font-weight:450;color:#c5d5d9}.coffee svg{color:#efc070}
+#dashboard{margin-left:var(--rail)}
+header,.row,.axis,.kv,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}.row{flex-wrap:wrap}
+header{background:#fff;min-height:77px;position:sticky;top:0;z-index:10;padding:10px var(--pad);border-bottom:1px solid var(--line);gap:22px}
+.identity{display:flex;align-items:baseline;gap:12px}.identity b{font-size:19px;letter-spacing:-.02em}.identity span{font-size:14px;color:var(--muted)}
+header .row{margin-left:auto;justify-content:flex-end;gap:14px}#stop{background:#fff4f3;color:#b32b27;border-color:#efb9b8}#stop i{display:block;width:9px;height:9px;background:currentColor;border-radius:1px}
+#stop:disabled{display:none}.menu{display:none}.badge{display:inline-flex;align-items:center;gap:7px;color:var(--teal);font-size:13px;font-weight:550;white-space:nowrap}
+.badge:before,.legend span:before,.place:before,.metric span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor}
+.badge.off{color:#98500a}#mode,#usb{background:#e4f6f1;padding:5px 10px;border-radius:6px}.off:is(#mode,#usb){background:#fff2df}
+#mode.ptt,#loud,[data-error]{color:#a62320!important;background:#fff0eb!important}
+main{max-width:1520px;margin:auto;padding:26px var(--pad) 14px}.title{margin-bottom:20px}
+#last{display:inline-flex;gap:7px;align-items:center}.dim #last{color:#a32628}.dim #views{opacity:.7}
+footer{margin-top:22px;font-size:12px}.panel{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 3px #18383804;min-width:0;padding:22px 24px}
+.panel+.panel,.split+.panel,.panel+.split{margin-top:var(--gap)}.split{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(281px,1fr);gap:var(--gap)}
+.split.pair{grid-template-columns:1fr 1fr}.split>*{min-width:0}.split>.panel{margin-top:0}
+#msg,#loud,#setup,#profileHint,[data-error]{padding:12px 16px;margin-bottom:16px;font-size:14px;background:#dff4ef;color:#075c53;border-radius:8px}
+#msg{position:sticky;top:82px;z-index:5;box-shadow:0 2px 6px #18383814}
+#setup a{color:inherit;font-weight:600}
+#msg[data-stale]{background:#fff0db;color:#824100}
+.chart{display:flex;flex-direction:column}#ranges{border:1px solid var(--line);background:#f4f7f8;padding:3px;border-radius:8px;display:flex}
+#ranges button{border:0;min-height:26px;padding:3px 11px;background:transparent;color:var(--muted);font-size:13px;border-radius:5px}
+#ranges [aria-pressed=true]{color:var(--teal);background:#fff;box-shadow:0 1px 3px #19343b2b}
+#cards{display:flex;gap:clamp(20px,4vw,85px);margin:18px 0 8px}.metric b{font-size:29px;font-weight:620;letter-spacing:-.035em;display:block;line-height:1.3}
+.metric span{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px;white-space:nowrap}
+.metric span:before{background:var(--color);border-radius:2px;width:9px;height:9px}
+#graphs{min-height:185px;flex:1;position:relative;cursor:crosshair;touch-action:pan-y}#graphs svg{position:absolute;width:100%;height:100%;inset:0;overflow:visible}
+#graphs .probe{position:absolute;top:0;bottom:25px;border-left:1px dashed #7a929d;pointer-events:none}
+#graphs output{display:block;position:absolute;top:4px;background:#10262e;color:white;font-size:12px;line-height:1.8;padding:9px 13px;border-radius:8px;pointer-events:none;white-space:pre}
+.graphCaption{margin-top:9px}.graphCaption .hint,.axis{font-size:12px;color:var(--muted)}
+.receiver{display:flex;flex-direction:column}.level{margin-top:23px;align-items:baseline}.level strong{font-size:16px;font-weight:600}
+.bar{margin:8px 0 4px;position:relative;height:13px;background:#e6edef;border-radius:2px;overflow:hidden}
+.bar i,.bar:after{position:absolute;inset:0;background:linear-gradient(90deg,#008778,#21bc91 68%,#e0b437 84%,#ce482c 98%);clip-path:inset(0 100% 0 0)}
+.bar:after{content:"";background:repeating-linear-gradient(90deg,transparent 0 6px,white 6px 8px);clip-path:none}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:clip-path .22s}}
+#current{margin:18px 0 13px}.kv{padding:9px 0;border-top:1px solid #e8edef;align-items:baseline}.kv b{font-size:14px;overflow-wrap:anywhere;font-weight:550;text-align:right}
+.receiver .go{margin-top:auto;align-self:start}#audio,#diag,#net{margin:18px 0 10px}
+.count{font-size:13px;letter-spacing:0;border-radius:6px;background:#edf3f4;color:var(--muted);padding:3px 7px;vertical-align:2px;margin-left:4px}
+.list{padding:0 0 5px;overflow:hidden}.list .row{padding:20px 24px}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:12px;border-top:1px solid #e7edef}th{font-size:12px;background:#f7f9fa;font-weight:550;color:var(--muted);padding-block:10px}
+th:first-child,td:first-child{padding-left:24px}td:first-child{font-weight:600;color:#193e4c}
+th:last-child,td:last-child{text-align:right;padding-right:24px}#overview :is(th,td):nth-child(4){text-align:right}
+tbody tr:hover{background:#f8fbfb}.list p{padding:0 24px 16px}#stations table{font-size:13px}#stations td{padding-inline:7px;overflow-wrap:anywhere}#stations :is(td,th):first-child{padding-left:18px;white-space:nowrap}#stations :is(td,th):last-child{padding-right:18px}
+#stations td:nth-child(7),#recent td:nth-child(3){max-width:140px;overflow-wrap:anywhere}#stations td:not(:nth-child(7)){min-width:59px}
+.fields,.composer{display:grid;gap:16px;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0}
+.four{grid-template-columns:repeat(4,minmax(0,1fr))}.composer{grid-template-columns:1fr 1fr 2.5fr auto;align-items:end}.panel p{margin:12px 0}#update label{margin-bottom:16px}
+#rfResult{flex:1 1 235px}.entry{padding:16px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.entry:last-child{border-bottom:0}.entry small{margin:0}
+.entry code{display:block;font:13px/1.65 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}.entry p{white-space:pre-wrap;margin:7px 0 0}.entry .soft{min-height:34px;padding:4px 12px}
+.ghost{padding:28px 8px;color:var(--muted);font-size:14px;text-align:center}
+.inline,.legend,.legend span{display:flex;align-items:center;gap:7px}.legend{gap:14px;font-size:12px;margin-bottom:12px}.legend span:before,.place:before{background:#107664}
+.legend span:first-child:before,.place.own:before{background:#ce6418}.legend span:last-child:before,.place.via:before{background:#4469b1}
+#streets{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--teal)}
+#streets{min-height:0;width:17px;height:17px;margin:0;accent-color:#106a60}#fit{padding:7px 12px;font-size:13px}
+.map-area{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:17px}
+#map{isolation:isolate;width:100%;height:420px;min-width:0;border-radius:10px;overflow:hidden;border:1px solid #d5e0e3;background-color:#eef5f5;background-image:linear-gradient(#d7e5e9 1px,transparent 1px),linear-gradient(90deg,#d7e5e9 1px,transparent 1px);background-size:45px 45px}
+#map svg{margin:0}#map .leaflet-tooltip{background:#103748;color:white;border:0;border-radius:6px;box-shadow:0 2px 6px #102e3d37;padding:5px 9px;font-weight:650;font-size:13px}
+#map .leaflet-tooltip:before{border-top-color:#103748}#map .leaflet-control-attribution{font-size:11px}#map .leaflet-control-attribution a{color:#174f69}
+#map{height:clamp(400px,60vh,700px)}#places{max-height:300px}#location{padding-bottom:10px}
+@media(max-width:1210px){:root{--rail:192px;--pad:22px;--gap:16px}.panel:not(.list){padding:20px}#cards{gap:27px}
+#stations table,#stations tbody{display:block}#stations thead{position:absolute;width:1px;overflow:hidden;clip-path:inset(50%)}
+#stations tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);gap:12px;padding:16px 20px}
+#stations tr td{position:relative;padding:0!important;text-align:left!important;border:none;max-width:none!important}
+#stations td:before{display:block;content:attr(data-label);font-size:12px;color:var(--muted);font-weight:400}}
+@media(max-width:1080px){.identity{flex-direction:column;gap:0}.identity span{font-size:12px}.split:not(.pair){grid-template-columns:minmax(0,1fr)}
+.receiver{display:grid;grid-template-columns:1fr 1fr;gap:0 30px}.receiver #current{grid-column:2;grid-row:1/6;margin:0}.receiver .go{margin-top:12px;justify-content:start}.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+.map-area{grid-template-columns:minmax(0,1fr)}#places{max-height:158px}.composer{grid-template-columns:1fr 1fr}.composer label:nth-child(3){grid-column:1/-1}}
+@media(max-width:930px){
+:root{--rail:226px}aside{display:none}aside.open{display:flex}#dashboard{margin:0}header{min-height:65px;gap:14px}
+.menu{display:inline-flex;min-width:42px;padding:6px;background:transparent;color:inherit}.menu svg{width:23px;height:23px}.brand .menu{font-size:23px;margin-left:auto}
+#shade{position:fixed;inset:0;background:#081e2a66;z-index:15}.menu:focus-visible{outline-offset:0}#openNav{margin-left:-9px}#stations tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:700px){:root{--pad:14px;--gap:14px}main{padding-top:18px}.title{margin:0 2px 14px}h1{font-size:23px}h2{font-size:17px}
+.panel:not(.list){padding:16px}.split.pair,.receiver{display:block}.split.pair>.panel+.panel,.split.pair>div+.panel{margin-top:var(--gap)}
+#msg{top:96px}.receiver #current{margin-top:16px}.level{margin-top:14px}.receiver .go{margin-top:6px}
+header .row{gap:6px}header{gap:6px;flex-wrap:wrap;padding:9px var(--pad)}.identity b{font-size:16px}.identity span{font-size:11px}
+header #is{order:4;flex:1 0 45%;font-size:12px;padding-left:4px}header .row{display:contents}#mode{order:5;font-size:12px;padding:2px 6px}
+header button:not(.menu){margin-left:auto;font-size:13px;min-height:40px}
+#cards{justify-content:space-between;gap:6px;margin:18px 0 5px}.metric span{font-size:12px;gap:5px}.metric b{font-size:24px}
+#graphs{min-height:164px}#ranges button{padding:4px 9px;min-height:30px}
+.list .row{padding:15px}.list p{padding:0 15px 10px}#overview :is(th,td):is(:nth-child(3),:nth-child(4)){display:none}
+th,td{padding:11px 6px}th:first-child,td:first-child{padding-left:15px}th:last-child,td:last-child{padding-right:15px}
+label input,select,input{font-size:16px}#map{height:328px}footer{flex-wrap:wrap;gap:4px}
+#last{font-size:12px}.hint{overflow-wrap:anywhere}#station{font-size:15px}.graphCaption{gap:5px}.graphCaption .hint{font-size:11px}
+#stations input{width:54%}.entry small{order:3;flex-basis:100%}#stations tr td{white-space:normal!important}}
+@media(max-width:460px){.fields{grid-template-columns:minmax(0,1fr)}.fields p{margin-top:0}.four{gap:22px}.composer button{grid-column:1/-1}.panel{border-radius:11px}.row{gap:9px}}
+@media(max-width:365px){.panel:not(.list){padding:12px}.metric span{font-size:11px}#ranges button{padding-inline:6px}#stations tr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#places{margin:8px 0 14px;max-height:254px;overflow-y:auto}.place{display:grid;grid-template-columns:10px auto 1fr;width:100%;align-items:center;text-align:left;gap:9px;color:#163442;background:white;border:1px solid transparent;padding:10px;font-size:14px}.place small{font-weight:500;text-align:right}.place[aria-pressed=true]{background:#e8f5f2;border-color:#94c8c0}
+#location{border-top:1px solid #d7e3e4;padding-top:12px}#location strong{font-size:17px}#location p{margin:4px 0;font-size:13px;overflow-wrap:anywhere}#geoNote{margin-top:11px}
+.place small{margin:0}#map a.leaflet-control-zoom-in,#map a.leaflet-control-zoom-out{color:var(--ink)}#geo #map.leaflet-container{background-color:#eef5f5}#geo #places{max-height:300px}#geo .place{min-height:44px}
+@media(max-width:700px){#geo #places{max-height:169px}}
+
+</style>
+</head>
+<body>
+<a href="#content" class="skip" onclick="event.preventDefault();document.getElementById('content').focus()">Skip to content</a>
+<div id="shade" hidden></div>
+<aside id="rail">
+<div class="brand"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h4l3-8 5 16 3-11 2 3h3"/></svg>AIOCgate<button class="menu" id="closeNav" aria-label="Close menu">×</button></div>
+<nav aria-label="Main">
+<div class="group">Monitor</div>
+<a href="#overview"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>Overview</a>
+<a href="#stations"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm0 0L7 22m5-10 5 10M6.8 5a7 7 0 0 0 0 9M17.2 5a7 7 0 0 1 0 9M4 2a11 11 0 0 0 0 15M20 2a11 11 0 0 1 0 15"/></svg>Heard stations</a>
+<a href="#geo"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16m6-14v16"/></svg>Station map</a>
+<a href="#inbox"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2Zm3 5h8m-8 4h5"/></svg>Messages<span id="mailCount"></span></a>
+<a href="#packets"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14q1 0 1 1v16q0 1-1 1H5q-1 0-1-1V4q0-1 1-1ZM8 8h8m-8 4h8m-8 4h5"/></svg>Packet log</a>
+<div class="group">Manage</div>
+<a href="#radio"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4"/></svg>Radio & TX</a>
+<a href="#profile"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 4h4v6H6zm8 10h4v6h-4z"/></svg>Settings</a>
+<a href="#system"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 5h12q1 0 1 1v12q0 1-1 1H6q-1 0-1-1V6q0-1 1-1Zm3 4h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>System</a>
+</nav>
+<div class="credit">
+<span>Created by</span>
+<a href="https://www.qrz.com/db/YO6SAY" target="_blank" rel="noopener noreferrer">Silviu · YO6SAY <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<a class="coffee" href="https://buymeacoffee.com/silviu" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z M17 9h2a3 3 0 0 1 0 6h-2M6 2v2m4-2v2m4-2v2"/></svg>Buy me a coffee</a>
+</div>
+</aside>
+<div id="dashboard">
+<header id="controls">
+<button class="menu" id="openNav" aria-controls="rail" aria-expanded="false" aria-label="Open menu"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+<div class="identity"><b id="call">AIOCgate</b><span title="Beacon frequency. Check the radio dial separately.">144.800 MHz FM</span></div>
+<span id="is" class="badge">APRS-IS</span>
+<div class="row"><b class="badge" id="mode">Connecting</b><button id="auto" aria-label="Enable autonomous TX" type="button" hidden disabled>Enable TX</button><button id="stop" type="button" disabled><i></i>Stop TX</button></div>
+</header>
+<main id="content" tabindex="-1">
+<p role="status" id="msg">Connecting to the iGate…</p>
+<p id="loud" role="alert" hidden>RX audio clipped in the last minute. Turn the radio volume down slightly and check the meter.</p>
+<div class="row title"><h1 id="pageTitle">Overview</h1><span class="hint" id="last"></span></div>
+<div id="views" hidden>
+<section id="overview">
+<p id="setup" hidden>Listening locally. <a href="#profile">Add your callsign</a> to forward packets to APRS-IS.</p>
+<div class="split">
+<section class="panel chart" id="charts">
+<div class="row"><h2>Packet traffic</h2><div id="ranges" role="group" aria-label="Traffic history"><button data-bins="12">1h</button><button data-bins="72" aria-pressed="true">6h</button><button data-bins="288">24h</button></div></div>
+<div id="cards"></div>
+<div id="graphs" role="group" aria-label="Packets per five minutes. Use arrow keys to inspect intervals." tabindex="0"></div>
+<div class="row graphCaption"><span class="hint" id="interval">5-minute intervals</span><span class="hint" id="duration"></span></div>
+</section>
+<section class="panel receiver">
+<div class="row"><h2>Receiver</h2><b class="badge" id="usb"></b></div>
+<div class="row level"><span>Audio peak</span><strong id="peak">—</strong></div>
+<div class="bar" role="meter" aria-label="Peak level in dBFS" aria-valuemin="-80" aria-valuemax="0" id="meter"><i id="fill"></i></div>
+<div class="axis"><span>−80</span><span>−60</span><span>−40</span><span>−20</span><span>0</span></div>
+<div id="current"></div>
+<a class="go" href="#radio">Radio controls →</a>
+</section>
+</div>
+<section class="panel list">
+<div class="row"><h2>Recently heard <span id="total" class="count"></span></h2><a class="go" href="#stations">All stations →</a></div>
+<table><thead><tr><th>Callsign</th><th>Last heard</th><th>Path</th><th>Packets</th><th>Distance</th></tr></thead><tbody id="recent"></tbody></table>
+<p class="hint" id="empty">Listening for the first valid frame from another station.</p>
+</section>
+</section>
+<section id="stations" hidden class="panel list">
+<div class="row"><input type="search" id="search" aria-label="Filter callsigns" placeholder="Find a callsign"><a class="go" href="#geo">Open map →</a></div>
+<p class="hint" id="match"></p>
+<div class="table"><table><thead><tr><th>Callsign</th><th>Last heard</th><th>Direct</th><th>Via digi</th><th>Internet</th><th>Packets</th><th>Path</th><th>Distance</th><th>Last fix</th><th>Local</th></tr></thead><tbody id="heard"></tbody></table></div>
+</section>
+<section id="geo" hidden class="panel">
+<div class="row"><h2>RF positions <span id="fixes" class="count"></span></h2>
+<div class="row"><label class="inline"><input id="streets" type="checkbox">Street map</label><button id="fit" type="button" class="soft" disabled>Fit all</button></div></div>
+<p class="hint" id="geoNote" role="status">Street tiles share the visible area with OpenStreetMap.</p>
+<div class="map-area"><div id="map" role="region" aria-label="Station positions received in the last 30 minutes"></div>
+<div><div class="legend"><span>iGate</span><span>Direct</span><span>Via digi</span></div><div id="places"></div><div id="location" aria-live="polite"></div></div></div>
+</section>
+<section id="inbox" hidden>
+<form id="compose" class="panel">
+<div class="row"><h2>New APRS message</h2><span class="hint">Public on air or online</span></div>
+<div class="composer"><label>To<input required id="peer" placeholder="N0XYZ-7" maxlength="9" autocapitalize="characters" spellcheck="false"></label>
+<label>Send via<select id="via"><option value="IS">APRS-IS</option><option value="RF">Direct RF</option></select></label>
+<label>Message <small id="length">0 / 67</small><input id="body" required maxlength="67" placeholder="Printable ASCII" autocomplete="off"></label>
+<button id="sendMail" disabled>Send</button></div>
+<p class="hint" id="mailHint" role="status"></p><p class="hint" id="routeHint"></p>
+</form>
+<section class="panel"><h2>Recent messages</h2><div id="mail"></div></section>
+</section>
+<section id="packets" hidden class="panel">
+<div class="row"><h2>Packet log</h2><input id="filter" type="search" placeholder="Find a packet" aria-label="Filter packets"></div>
+<p class="hint">Last 16 events in TNC2 format. Times use this device’s clock.</p><div id="raw"></div>
+</section>
+<section id="radio" hidden>
+<section class="panel"><div class="row"><h2>Transmission</h2><button id="start" type="button" hidden disabled>Supervised TX</button></div>
+<p id="txHint"></p><p class="hint">Supervised TX requires this tab to stay visible. Enable TX in the header to run autonomously, including after power loss. Stop TX also clears automatic resume.</p>
+<div class="row"><button id="rfTest" class="soft" type="button" disabled>Send RF test</button><span id="rfResult" class="hint" role="status"></span></div></section>
+<div class="split pair">
+<section class="panel"><h2>Audio input</h2><div id="audio"></div><button id="cal" type="button" disabled>Recalibrate RX</button></section>
+<form class="panel" id="tune"><h2>Audio settings</h2><p class="hint">Stop TX before switching radios. Recalibrate RX with the new radio connected. Check transmit audio separately.</p>
+<div class="fields"><label>TX level · PCM<input required type="number" min="100" max="24000" id="level"></label><label>Preamble · ms<input required type="number" min="60" max="700" id="lead"></label><label>Tail · ms<input required type="number" min="10" max="200" id="tail"></label><label>Idle level · RMS<input required type="number" min="1" max="4000" id="noise"></label></div>
+<button disabled>Apply until restart</button></form></div>
+</section>
+<section id="profile" hidden>
+<p id="profileHint" class="hint" role="status">Reading settings…</p>
+<form id="settings" autocomplete="off" hidden>
+<div class="split pair">
+<section class="panel"><h2>Station identity</h2>
+<div class="fields">
+<label>Callsign with SSID<input id="station" maxlength="9" placeholder="N0XYZ-10" autocapitalize="characters" spellcheck="false"></label>
+<p class="hint">AIOCgate calculates your APRS-IS passcode automatically.</p>
+<label>Latitude · DDMM.mmN/S<input id="lat" maxlength="8" placeholder="4500.00N"></label>
+<label>Longitude · DDDMM.mmE/W<input id="lon" maxlength="9" placeholder="02500.00E"></label>
+<label>Radio model<input id="model" maxlength="20" placeholder="Optional"></label>
+<label>Beacon comment<input id="comment" maxlength="21"></label></div>
+<p class="hint">Position, model and comment are public. Clear both coordinates and set RF interval to 0 to turn off position reports.</p>
+<div class="hint" id="budget"></div></section>
+<section class="panel"><h2>Network</h2>
+<p class="hint" id="networkHelp">Local HTTP is unencrypted. To change Wi-Fi, use USB setup or enable HTTPS.</p>
+<template id="wifiFields"><div class="fields">
+<label>2.4 GHz Wi-Fi SSID<input id="ssid" maxlength="32" placeholder="Keep current network"></label>
+<label>Wi-Fi password<input id="psk" type="password" maxlength="63" minlength="8" autocomplete="new-password" placeholder="Keep password"></label></div>
+<p class="hint">Enter both to change networks. Your IP may change.</p></template>
+<div class="fields"><label>APRS-IS server<input id="host0" maxlength="63" required></label><label>Port<input type="number" min="1" max="65535" required id="port0"></label>
+<label>Fallback server<input id="host1" maxlength="63" placeholder="Off"></label><label>Fallback port<input type="number" min="1" max="65535" required id="port1"></label></div>
+<p class="hint">Use your own callsign and trusted servers. APRS-IS on port 14580 uses unencrypted TCP.</p></section>
+</div>
+<section class="panel"><h2>Services</h2>
+<div class="fields four"><label>RF beacon · minutes<input type="number" min="0" max="1440" id="minutes" required><small>0 turns it off. Choose 10–1440 for periodic position reports.</small></label>
+<label>Fill-in digipeater<select id="digi"><option value="0">Off</option><option value="1">WIDE1-1</option><option value="2">Own callsign</option><option value="3">Both</option></select><small>Repeats eligible direct frames only.</small></label>
+<label>KISS TCP · port 8001<select id="kiss"><option value="0">Off</option><option value="1">RX only</option><option value="2">RX and TX</option></select><small>One LAN client, no password.</small></label>
+<label>Public telemetry<select id="tlm"><option value="0">Off</option><option value="1">Every 30 minutes</option></select><small>APRS-IS only. Includes chip temperature and Wi-Fi strength.</small></label></div>
+<p class="hint">RF services require autonomous TX. The first periodic RF beacon is scheduled after two minutes.</p>
+<div class="row"><button id="saveProfile" disabled>Save and restart</button><button type="button" class="soft" id="undo">Discard changes</button></div>
+<p id="saveHint" class="hint" role="status"></p></section>
+</form>
+</section>
+<section id="system" hidden>
+<div class="split pair"><div>
+<section class="panel"><h2>Connections</h2><div id="net"></div></section>
+<section class="panel"><h2>Firmware update</h2><p id="otaHint" class="hint"></p>
+<form hidden id="update"><label>Signed OTA application<input id="file" type="file" required accept=".bin"></label><button disabled>Verify and install</button></form></section>
+<section class="panel"><h2>Restart</h2><p class="hint">Clears traffic history, pending messages and manual audio settings. Saved TX resumes after checks.</p><button id="restart" class="soft" type="button" disabled>Restart board</button></section>
+</div>
+<section class="panel"><h2>Diagnostics & routing</h2><div id="diag"></div></section></div>
+</section>
+</div>
+<p class="hint" id="activityHint" role="status"></p>
+<footer><span id="uptime"></span><span>ESP32-S3 · AIOCgate <span id="version"></span></span></footer>
+</main></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const show=(id,text)=>{$(id).textContent=text};
+const el=(tag,text,cls='')=>{
+  const node=document.createElement(tag); node.className=cls; node.textContent=text; return node;
+};
+const age=seconds=>seconds<0?'—':seconds<60?seconds+' s':seconds<3600?Math.floor(seconds/60)+' min':
+  Math.floor(seconds/3600)+' h '+Math.floor(seconds%3600/60)+' min';
+function pairs(id,rows){
+  $(id).replaceChildren(...rows.map(([name,value])=>{
+    const row=el('div','','kv'); row.append(el('span',name),el('b',value)); return row;
+  }));
+}
+function badge(id,label,ok){
+  show(id,label); $(id).classList.toggle('off',!ok);
+}
+const labels=[...document.querySelectorAll('#stations thead th')].map(h=>h.textContent);
+const settings=['level','lead','tail','noise'];
+let timer, first=true, generation=0, writing=false, ping='';
+let profile=null,latest=null,selected='',refresh=0;
+const https=location.protocol==='https:';
+if(https)$('networkHelp').replaceWith($('wifiFields').content);
+const fields=['station','lat','lon','model','comment','host0','port0','host1','port1','tlm','minutes','digi','kiss'];
+const reasons={sent:'Sent',valid:'Valid',duplicate:'Duplicate',inbox:'Addressed to us',eligible:'Eligible',own:'Own frame',
+  'queue-full':'Queue full',offline:'Offline',expired:'Expired',channel:'Channel busy',rate:'Rate limit',
+  'tx-off':'TX unavailable',invalid:'Invalid',type:'Unsupported type',forbidden:'Blocked',online:'Recipient online',
+  'sender-rf':'Sender heard on RF',nonlocal:'Outside local area',unrelated:'Unrelated',failed:'Failed',
+  'history-full':'History full',path:'Blocked path',control:'Control bytes',length:'Length',empty:'Empty',query:'Query'};
+const tabs=[...document.querySelectorAll('nav a')],mobile=matchMedia('(max-width:930px)');
+let page='overview',activity,stale=true;
+function drawer(open){
+  $('rail').classList.toggle('open',open);
+  $('shade').hidden=!open;$('dashboard').inert=open;
+  $('openNav').setAttribute('aria-expanded',open);
+  if(open)$('closeNav').focus();else if(mobile.matches)$('openNav').focus();
+}
+$('openNav').onclick=()=>drawer(true);
+$('closeNav').onclick=$('shade').onclick=()=>drawer(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('shade').hidden)drawer(false)});
+mobile.onchange=()=>drawer(false);
+function navigate(){
+  const target=tabs.find(a=>a.hash===location.hash)||tabs[0];
+  page=target.hash.slice(1);
+  for(const a of tabs){
+    if(a===target)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+    $(a.hash.slice(1)).hidden=a!==target;
+  }
+  show('pageTitle',target.childNodes[1].textContent);
+  document.title=$('pageTitle').textContent+' · AIOCgate';
+  drawer(false);
+  $('content').focus({preventScroll:true});window.scrollTo(0,0);
+  refresh=0;
+  if(activity)drawActivity(activity);
+  if(!stale&&!writing&&!$('msg').dataset.stale)note('msg','');
+  if(!writing&&!ping)poll();
+  else if(ping)show('activityHint','History and map updates pause during supervised TX. Live radio status stays active.');
+}
+window.addEventListener('hashchange',navigate);
+for(const a of tabs)a.addEventListener('click',e=>{if(a.hash===location.hash){e.preventDefault();navigate()}});
+function updateBudget(){
+  const n=$('model').value.length+$('comment').value.length;
+  note('budget',n+' / 21 ASCII characters for model and comment',n>21);
+}
+$('model').oninput=$('comment').oninput=updateBudget;
+$('body').oninput=()=>show('length',$('body').value.length+' / 67');
+function note(id,text,error=false){show(id,text);$(id).toggleAttribute('data-error',error)}
+function fillProfile(){
+  if(!profile)return;
+  if(https)$('ssid').value=$('psk').value='';
+  for(const name of fields)$(name).value=profile[name==='station'?'call':name]??'';
+  $('settings').hidden=false;updateBudget();
+  note('saveHint','');
+}
+function profileControls(s){
+  const stop=s.mode||s.ptt||s.txSaved||s.txSaveError;
+  $('saveProfile').disabled=!!(stale||!profile||stop||s.testing||s.updating||writing);
+  show('profileHint',s.testing?'Checking Wi-Fi and APRS-IS. The previous profile will be restored if the checks fail.':
+    stop?'Stop TX to save changes. Enable TX again after the profile is verified.':
+    'After restart the board checks the new profile for up to 100 seconds. It restores the previous one if the checks fail.');
+  $('sendMail').disabled=!!(stale||s.testing||s.updating||s.is!==3||writing||ping||($('via').value==='RF'&&(!s.autoTx||s.loud||!s.hid||!s.audio)));
+  show('routeHint',ping?'Stop supervised TX before composing.':s.is!==3?'Waiting for a verified APRS-IS connection.':
+    $('via').value==='RF'&&$('sendMail').disabled?'Direct RF requires autonomous TX and healthy audio.':'Up to three delivery attempts, even if you close the panel.');
+}
+$('undo').onclick=fillProfile;
+$('via').onchange=()=>{if(latest)profileControls(latest)};
+$('settings').onsubmit=async e=>{
+  e.preventDefault();
+  if(writing||!profile||$('saveProfile').disabled)return;
+  const bad=text=>{note('saveHint',text,true);$('saveHint').scrollIntoView({block:'nearest'})};
+  for(const n of ['station','lat','lon'])$(n).value=$(n).value.trim().toUpperCase();
+  const v=Object.fromEntries(fields.map(n=>[n,$(n).value]));
+  v.ssid=https?$('ssid').value:'';
+  v.psk=https?$('psk').value:'';
+  const bytes=new TextEncoder();
+  if(bytes.encode(v.ssid).length>32||bytes.encode(v.psk).length>63)return bad('Use up to 32 bytes for the network name and 63 for the password.');
+  if(v.ssid&&!v.psk)return bad('Enter the password for the new network.');
+  if(v.station&&(!/^[A-Z0-9]{1,6}(-(1[0-5]|[1-9]))?$/.test(v.station)||!/[0-9]/.test(v.station.split('-')[0])||!/[A-Z]/.test(v.station)))
+    return bad('Check the callsign. Use 1–15 for an optional SSID.');
+  if(v.model.length+v.comment.length>21||/[^\x20-\x7e]|[|~{]/.test(v.model+v.comment))
+    return bad('Use up to 21 ASCII characters in total. Leave out | ~ {.');
+  if((v.lat||v.lon)&&(!v.station||!/^\d{4}\.\d{2}[NS]$/.test(v.lat)||!/^\d{5}\.\d{2}[EW]$/.test(v.lon)))
+    return bad('Check your callsign and both coordinates.');
+  if(+v.minutes&&(+v.minutes<10||!v.lat))return bad('An RF beacon needs coordinates and an interval of at least 10 minutes.');
+  if(v.lat&&(+v.lat.slice(2,7)>=60||+v.lon.slice(3,8)>=60||Math.abs(degrees(v.lat))>90||Math.abs(degrees(v.lon))>180))return bad('Check the degrees and minutes.');
+  if(!v.station&&(+v.digi||+v.kiss===2||+v.tlm))return bad('Enter a callsign to use these services.');
+  let warning='Save changes and restart in receive mode?';
+  if(v.station&&v.station!==profile.call)warning+=' Confirm you are authorized to use '+v.station+'.';
+  if(['host0','host1','port0','port1'].some(n=>v[n]!==String(profile[n])))warning+=' Check the new APRS-IS servers before connecting.';
+  if(v.lat)warning+=' Position, model and comment will be public on APRS-IS.';
+  if(+v.tlm)warning+=' Telemetry will be public.';
+  if(+v.minutes)warning+=' Autonomous TX will also broadcast your position by radio.';
+  if(+v.digi)warning+=' Eligible RF frames can be repeated.';
+  if(+v.kiss===2)warning+=' A LAN client can request RF transmissions.';
+  if(!confirm(warning))return;
+  if(https)$('psk').value='';
+  const body=[v.ssid,v.psk,...fields.map(n=>v[n])];
+  body.splice(3,0,'');
+  await send('/settings',body.join('\n'));
+};
+$('compose').onsubmit=e=>{
+  e.preventDefault();
+  if(writing||$('sendMail').disabled)return;
+  const to=$('peer').value.trim().toUpperCase(),text=$('body').value;
+  const base=to.split('-')[0];
+  if(!/^[A-Z0-9]{1,6}(-(1[0-5]|[1-9]))?$/.test(to)||!/[0-9]/.test(base)||!/[A-Z]/.test(base)||/^(BLN|NWS)/.test(base)||to===latest.call)return note('mailHint','Enter another valid station callsign.',true);
+  if(!text.trim()||/[^\x20-\x7e]|[|~{]/.test(text))return note('mailHint','Use printable ASCII and leave out | ~ {.',true);
+  const via=$('via').value;
+  if(confirm('Send a public message to '+to+(via==='RF'?' over direct RF':' via APRS-IS')+'? Up to three attempts.'))
+    send('/message',[via,to,text].join('\n'));
+};
+function stamp(seconds){return new Date(Date.now()-seconds*1000).toLocaleTimeString('en-GB')}
+function drawActivity(a){
+  activity=a;
+  const letters=a.mail.sort((a,b)=>a.age-b.age||b.ticket-a.ticket);
+  show('mailCount',letters.length?letters.length:'');
+  const focused=document.activeElement?.dataset.ticket;
+  $('mail').replaceChildren(...letters.map(m=>{
+    const row=el('div','','entry'),head=el('div','','row');
+    const status=['Received','Awaiting ACK','Acknowledged','Rejected','No ACK','Cancelled'][m.state];
+    head.append(el('b',(m.state?'To ':'From ')+m.peer+' · '+(m.rf?'RF':'IS')),el('small',stamp(m.age)+' · '+status+(m.id?' #'+m.id:'')+(m.attempts?' · '+m.attempts+'/3':'')));
+    const action=el('button',m.state===1?'Cancel':'Reply','soft');
+    action.dataset.ticket=m.ticket;
+    action.disabled=m.state===1&&(stale||!!ping||writing||latest.testing||latest.updating);
+    action.onclick=()=>{
+      if(m.state===1)return send('/message','CANCEL '+m.ticket);
+      $('peer').value=m.peer;$('via').value=m.rf?'RF':'IS';$('via').onchange();$('body').focus();
+    };
+    head.append(action);row.append(head,el('p',m.text));return row;
+  }));
+  if(focused)$('mail').querySelector('[data-ticket="'+focused+'"]')?.focus({preventScroll:true});
+  if(!letters.length)$('mail').append(el('p','No messages since the last restart.','hint entry'));
+  if(page==='overview')drawGraphs();
+  const needle=$('filter').value.toUpperCase();
+  const packets=a.log.filter(x=>[x.path,x.line,x.reason].join(' ').toUpperCase().includes(needle));
+  $('raw').replaceChildren(...packets.map(x=>{
+    const row=el('div','','entry'),head=el('div','','row');
+    head.append(el('b',stamp(x.age)+' · '+x.path),el('small',reasons[x.reason]||x.reason));
+    row.append(head,el('code',x.line));return row;
+  }));
+  if(!packets.length)$('raw').append(el('p',needle?'No matching packets.':'No packets yet.','ghost'));
+}
+$('filter').oninput=()=>{if(activity)drawActivity(activity)};
+function svg(tag,attrs,text){
+  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);
+  if(text!==undefined)node.textContent=text;
+  return node;
+}
+
+const series=['Received','To APRS-IS','RF TX'],inks=['var(--rx)','var(--is)','var(--tx)'];
+let bins=72,probe=-1;
+const plot=$('graphs');
+for(const b of $('ranges').children)b.onclick=()=>{
+  bins=Number(b.dataset.bins);probe=-1;
+  for(const opt of $('ranges').children)opt.setAttribute('aria-pressed',opt===b);
+  drawGraphs();
+};
+function drawGraphs(){
+  if(!activity||!plot.clientWidth)return;
+  const rows=activity.traffic.slice(-bins);
+  const w=plot.clientWidth,h=plot.clientHeight,base=h-27,pad=27;
+  const peak=Math.max(0,...rows.flat()),top=Math.ceil(Math.max(4,peak)/4)*4;
+  const count=Math.max(2,rows.length);
+  const x=i=>pad+(w-pad-6)*i/(count-1),y=n=>base-(base-12)*n/top;
+  const graph=svg('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':'Traffic by five-minute interval'});
+  const label=(x,y,t,align)=>graph.append(svg('text',{x,y,fill:'#617782','font-size':11,'text-anchor':align},t));
+  const when=i=>(rows.length-1-i)*300+(latest.up%300);
+  const clock=i=>stamp(when(i)).slice(0,5);
+  for(let i=0;i<5;i++){
+    const v=i*top/4;
+    graph.append(svg('path',{d:'M'+pad+' '+y(v)+'H'+w,stroke:'#e2eaec','stroke-dasharray':i?'3 3':'none'}));
+    label(pad-8,y(v)+4,v,'end');
+  }
+  const ticks=Math.min(w<390?3:6,rows.length-1);
+  for(let i=0;i<=ticks;i++){
+    const n=ticks?Math.round(i*(rows.length-1)/ticks):0;
+    label(x(n),h-4,i===ticks?'Now':clock(n),i===0?'start':i===ticks?'end':'middle');
+  }
+  const gradient=svg('linearGradient',{id:'fade',x2:0,y2:1});
+  for(const [offset,opacity] of [[0,.22],[1,.015]])gradient.append(svg('stop',{offset,'stop-color':inks[0],'stop-opacity':opacity}));
+  graph.append(gradient);
+  $('cards').replaceChildren(...series.map((title,k)=>{
+    const data=rows.map(r=>r[k]),total=data.reduce((a,b)=>a+b,0),high=Math.max(0,...data);
+    const metric=el('div','','metric');metric.style.setProperty('--color',inks[k]);
+    metric.title='Peak '+high+' packets in five minutes';
+    metric.append(el('span',title),el('b',total.toLocaleString('en-US')));
+    if(high){
+      const d=data.map((n,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(n).toFixed(1)).join('');
+      if(!k)graph.append(svg('path',{d:d+'V'+base+'H'+pad+'Z',fill:'url(#fade)'}));
+      graph.append(svg('path',{d,fill:'none',stroke:inks[k],'stroke-width':k?1.9:2.4,'stroke-linejoin':'round'}));
+      graph.append(svg('circle',{cx:x(data.length-1),cy:y(data.at(-1)),r:3.3,fill:inks[k],stroke:'white'}));
+    }
+    return metric;
+  }));
+  if(!peak)label(w/2,base/2,'No packets in this interval','middle');
+  show('duration',rows.length<bins?'Since startup':'Last '+bins/12+(bins===12?' hour':' hours'));
+  show('interval','5-minute intervals');
+  plot.replaceChildren(graph);
+  function inspect(i){
+    plot.querySelector('.probe')?.remove();
+    probe=i;
+    if(!rows[i])return;
+    const line=el('div','','probe');line.style.left=x(i)+'px';
+    const out=el('output',clock(i)+(i===rows.length-1?' · ongoing':'')+'\n'+series.map((title,j)=>title+'   '+rows[i][j]).join('\n'));
+    out.style[x(i)>w/2?'right':'left']='6px';
+    line.append(out);plot.append(line);
+  }
+  inspect(probe);
+  plot.onpointermove=plot.onpointerdown=e=>{
+    const i=Math.round((e.clientX-plot.getBoundingClientRect().left-pad)/(x(1)-pad));
+    inspect(Math.max(0,Math.min(rows.length-1,i)));
+  };
+  plot.onpointerleave=plot.onblur=()=>inspect(-1);
+  plot.onkeydown=e=>{
+    if(e.key==='Escape')inspect(-1);
+    if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+    e.preventDefault();
+    inspect(probe<0?rows.length-1:Math.max(0,Math.min(rows.length-1,probe+(e.key==='ArrowRight'?1:-1))));
+  };
+}
+new ResizeObserver(drawGraphs).observe(plot);
+
+function degrees(value){
+  const i=value.length-6;
+  return (+value.slice(0,i)+parseFloat(value.slice(i))/60)*(/[SW]$/.test(value)?-1:1);
+}
+let mapping,geoMap,tiles,linkLine,rings,followAll=true,stations=[],geometry='',mapError=false;
+const pins=new Map(),colors={own:'#ce6418',direct:'#107664',via:'#4469b1'};
+function mapAsset(file,hash){
+  return new Promise((ok,fail)=>{
+    const css=file.endsWith('.css'),node=document.createElement(css?'link':'script');
+    node.integrity='sha256-'+hash;
+    if(css){node.rel='stylesheet';node.href=file}else node.src=file;
+    node.onload=ok;
+    node.onerror=()=>{node.remove();fail(new Error('Leaflet'))};
+    document.head.append(node);
+  });
+}
+function frameStations(){
+  if(!geoMap||!stations.length)return;
+  const bounds=L.latLngBounds(stations.map(x=>[x.lat,x.lon]));
+  geoMap.fitBounds(bounds,{padding:[38,48],maxZoom:14,animate:false});
+  followAll=true;
+}
+function mapBackground(){
+  if(!geoMap)return;
+  if($('streets').checked&&navigator.onLine){
+    mapError=false;
+    note('geoNote','Street tiles from OpenStreetMap. Stations come from your iGate.');
+    tiles.addTo(geoMap);
+  }else{
+    tiles.remove();
+    note('geoNote',mapError||!navigator.onLine?'Street map unavailable. Positions still work offline. Select Street map to retry.':'Local view · Last 30 minutes. Street map shares the visible area with OpenStreetMap.');
+  }
+}
+function initMap(){
+  geoMap=L.map('map',{scrollWheelZoom:false,zoomControl:false,minZoom:2,maxZoom:19});
+  L.control.zoom({zoomInTitle:'Zoom in',zoomOutTitle:'Zoom out'}).addTo(geoMap);
+  L.control.scale({imperial:false}).addTo(geoMap);
+  rings=L.layerGroup().addTo(geoMap);
+  tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    maxZoom:19,updateWhenIdle:true,referrerPolicy:'strict-origin-when-cross-origin',
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+  });
+  let failures=0;
+  tiles.on('tileload',()=>{failures=0});
+  tiles.on('tileerror',()=>{
+    if(++failures>=3&&geoMap.hasLayer(tiles)){
+      failures=0;mapError=true;$('streets').checked=false;
+      setTimeout(mapBackground,0);
+    }
+  });
+  geoMap.on('dragstart zoomstart',()=>{followAll=false});
+  $('streets').onchange=()=>{mapError=false;mapBackground()};
+  $('fit').onclick=frameStations;
+  mapBackground();
+}
+function chooseStation(id){
+  selected=id;
+  const pin=pins.get(id);
+  if(!pin)return;
+  followAll=false;
+  geoMap.panTo(pin.getLatLng(),{animate:false});
+  highlight();
+}
+function highlight(){
+  const target=stations.find(p=>p.id===selected)||stations.find(p=>!p.own)||stations[0];
+  const info=$('location');
+  info.replaceChildren();
+  if(linkLine){linkLine.remove();linkLine=null}
+  if(!target){show('location','No recent positions. Listening for a fix…');return}
+  selected=target.id;
+  for(const [id,pin] of pins){
+    pin.setRadius(id===selected?9:7);
+    if(id===selected||id===latest.call)pin.bringToFront().openTooltip();
+    else pin.closeTooltip();
+  }
+  for(const b of $('places').children)b.setAttribute('aria-pressed',b.dataset.id===selected);
+  const own=stations.find(p=>p.own);
+  if(own&&!target.own)linkLine=L.polyline([[own.lat,own.lon],[target.lat,target.lon]],
+    {color:'#234b5b',weight:2,opacity:.8,dashArray:'6 6',interactive:false}).addTo(geoMap).bringToBack();
+  info.append(el('strong',target.id),el('p',target.lat.toFixed(5)+'°, '+target.lon.toFixed(5)+'°'),
+    el('p',target.own?'Your iGate':(target.path||'Direct')+' · '+age(target.fixAge)+' ago','hint'));
+}
+async function drawMap(s){
+  const fixes=s.heard.filter(h=>h.fixAge>=0&&h.fixAge<1800&&Number.isFinite(h.lat)&&Number.isFinite(h.lon));
+  show('fixes',fixes.length+' heard');
+  if(page!=='geo')return;
+  if(!mapping){
+    note('geoNote','Loading the local map…');
+    mapping=mapAsset('/leaflet-1.9.4.css','p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=').then(()=>
+      mapAsset('/leaflet-1.9.4.js','20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=')
+    );
+  }
+  try{await mapping}catch{
+    mapping=null;
+    note('geoNote','Could not load Leaflet from the board. Retrying…',true);return;
+  }
+  if(page!=='geo'||s!==latest)return;
+  if(!geoMap)initMap();
+  geoMap.invalidateSize({pan:false});
+  stations=fixes.slice().sort((a,b)=>a.id.localeCompare(b.id));
+  if(profile?.lat)stations.unshift({id:s.call,lat:degrees(profile.lat),lon:degrees(profile.lon),own:true});
+  $('fit').disabled=!stations.length;
+  if(!stations.length&&!geoMap.getZoom())geoMap.setView([0,0],2);
+  const key=stations.map(p=>[p.id,p.lat,p.lon,p.distance,p.path?.includes('*')].join(',')).join('|');
+  if(geometry!==key){
+    if(followAll&&stations.length)frameStations();
+    for(const pin of pins.values())pin.remove();
+    pins.clear();$('places').replaceChildren();rings.clearLayers();
+    const base=stations.find(p=>p.own);
+    const range=Math.max(0,...fixes.map(h=>h.distance));
+    if(base&&range>0){
+      const step=10**Math.floor(Math.log10(range/2));
+      const spacing=[1,2,5,10].find(n=>n*step>=range/2)*step;
+      for(const radius of [spacing,2*spacing])L.circle([base.lat,base.lon],{
+        radius,color:'#19776d',weight:1,opacity:.36,dashArray:'4 5',fill:false,interactive:false
+      }).addTo(rings);
+    }
+    for(const p of stations){
+      const type=p.own?'own':p.path?.includes('*')?'via':'direct';
+      const pin=L.circleMarker([p.lat,p.lon],{color:'white',weight:2.5,radius:7,fillColor:colors[type],fillOpacity:1})
+        .addTo(geoMap).bindTooltip(el('span',p.id),{permanent:true,direction:'top',offset:[0,-10]});
+      pin.on('click',()=>chooseStation(p.id));pins.set(p.id,pin);
+      const b=el('button',p.id,'place '+type);
+      b.dataset.id=p.id;b.type='button';
+      b.append(el('small',p.own?'iGate':p.distance>=0?(p.distance/1000).toFixed(1)+' km':'—'));
+      b.onclick=()=>chooseStation(p.id);
+      $('places').append(b);
+    }
+    geometry=key;
+  }
+  highlight();
+}
+async function extras(s,id){
+  if(ping||writing)return;
+  if(!profile){
+    const data=await api('/profile');
+    if(id!==generation)return;
+    profile=data;fillProfile();profileControls(s);
+  }
+  await drawMap(s);
+  if(['overview','inbox','packets'].includes(page)&&Date.now()>=refresh){
+    const data=await api('/activity');
+    if(id!==generation)return;
+    refresh=Date.now()+4000;drawActivity(data);
+  }
+  show('activityHint','');
+}
+
+const distance=h=>h.distance<0?'—':(h.distance/1000).toFixed(1)+' km';
+function stationRow(values){
+  const row=el('tr','');
+  for(const value of values){
+    const cell=el('td',value);
+    if(values.length===labels.length)cell.dataset.label=labels[row.cells.length];
+    row.append(cell);
+  }
+  return row;
+}
+function listStations(){
+  if(!latest)return;
+  const query=$('search').value.trim().toUpperCase();
+  const matches=latest.heard.filter(h=>h.id.includes(query));
+  show('match',matches.length+' of '+latest.heard.length+' stations · Times show how long ago each event occurred.');
+  $('heard').replaceChildren(...matches.map(h=>stationRow([h.id,age(h.age),age(h.direct),age(h.repeated),
+    age(h.online),h.count,h.path||'Direct',distance(h),age(h.fixAge),
+    h.local?'Yes':h.locality==='history-full'?'Incomplete':h.locality==='online'?'Online':'No'])));
+}
+$('search').oninput=listStations;
+function render(s){
+  if(latest&&latest.up>s.up){
+    profile=activity=null;refresh=0;selected='';geometry='';followAll=first=true;
+    $('settings').hidden=true;
+    for(const id of ['raw','mail','graphs','cards','mailCount'])$(id).replaceChildren();
+  }
+  stale=false;latest=s;profileControls(s);
+  $('views').hidden=false;
+  const saved=s.txSaved||s.txSaveError;
+  $('start').hidden=$('auto').hidden=!!(saved||s.mode||s.ptt);
+  $('loud').hidden=!s.loud;
+  $('dashboard').classList.remove('dim');
+  show('call',s.call||'Local RX');
+  show('uptime','Uptime '+age(s.up));show('version',s.version);
+  badge('mode',s.ptt?'PTT active':s.txSaveError?'Check memory':s.autoTx?(s.is===3?'Autonomous TX':'TX paused'):
+    s.txPending?'TX pending':saved?'TX suspended':['RX only','Supervised TX','USB test','Load test'][s.mode],!s.ptt&&!s.txSaveError);
+  $('setup').hidden=!!s.call;
+  $('mode').classList.toggle('ptt',!!s.ptt);
+  $('stop').disabled=!saved&&!s.mode&&!s.ptt&&!ping;
+  $('restart').disabled=!!(s.ptt||s.updating||s.txPending||s.txSaveError||writing||
+    ((saved||s.mode)&&!(s.autoTx&&s.is===3&&s.idle)));
+  const wait=Math.max(0,s.rfNext-s.up);
+  $('rfTest').disabled=!!(writing||!s.autoTx||!s.audio||!s.hid||!s.idle||s.is!==3||s.loud||s.ptt||s.updating||wait);
+  const id=s.rfId?s.rfId.toString(16).toUpperCase().padStart(8,'0'):'';
+  show('rfResult',id?'RF test '+id+' · '+(s.rfSent===s.rfId?'Sent to AIOC. Check reception on APRS-IS.':
+    wait>266?'Checking…':'Delivery unconfirmed.')+(wait?' Next test in '+wait+' s.':''):
+    'One direct status beacon without coordinates. Requires autonomous TX and a clear channel.');
+  const blocked=s.testing?'Checking profile.':s.updating?'Checking firmware.':!s.audio||!s.hid?'Check AIOC audio and PTT control.':
+    !s.wifi||s.is!==3?'Waiting for APRS-IS verification.':!s.noise?'Calibrating RX. Waiting for eight seconds of steady background audio.':'';
+  $('start').disabled=!!(saved||blocked||s.mode||s.ptt||writing||document.hidden);
+  $('auto').disabled=$('start').disabled||!!s.loud||!s.learned;
+  $('cal').disabled=!!(saved||writing||s.mode||s.ptt||s.testing||s.updating||!s.audio);
+  show('txHint',s.txSaveError?'Cannot confirm TX will stay off after restart. Press Stop TX again and check the radio.':
+    s.txPending?'TX saved. '+(blocked||(s.loud?'Waiting for clipping to clear.':'Waiting for a clear channel.')):
+    s.autoTx?(s.is===3?'TX saved. You can close the panel. The board resumes after calibration and reconnection.':'TX saved. Waiting for APRS-IS to reconnect.'):
+    saved?'TX suspended after an error. Automatic resume is still saved. Stop TX and check the radio.':
+    ping?'This tab is supervising TX. Keep it visible.':
+    s.mode?'Another session controls TX.':blocked||(!s.learned?'Recalibrate RX before enabling autonomous TX.':'Ready for supervised or autonomous TX.'));
+  $('auto').title=$('auto').disabled?$('txHint').textContent:'Enable autonomous TX';
+  badge('usb',s.ptt?'Transmitting':s.audio?'AIOC online':'No audio',s.audio&&!s.ptt);
+  const db=Math.max(-80,Math.min(0,20*Math.log10(s.peak/32768)));
+  $('fill').style.clipPath='inset(0 '+(-db*1.25)+'% 0 0)';
+  $('meter').setAttribute('aria-valuenow',db.toFixed(1));
+  const peak=s.peak?db.toFixed(1)+' dBFS':'—',signal=!s.audio||!s.noise||s.ptt?'Unknown':s.idle?'Clear':'Busy or waiting';
+  const wifi=s.wifi?(s.rssi?s.rssi+' dBm':'Connected'):'Offline';
+  show('peak',peak);
+  pairs('current',[['Channel',signal],['USB errors',s.errors],['Wi-Fi signal',wifi],['Chip temperature',s.chip===-999?'—':s.chip+' °C']]);
+  pairs('audio',[['Peak',peak],['RMS / peak PCM',s.rms+' / '+s.peak],['Clipping',(s.clip/10000).toFixed(3)+' %'],
+    ['Noise floor',s.noise?s.noise+' RMS · '+(s.learned?'auto':'manual'):'—'],['Channel',signal],['AFSK',s.dcd?'Detected':'—']]);
+  badge('is','APRS-IS '+['off','waiting','connecting','verified','rejected','error'][s.is],s.is===3);
+  pairs('net',[['Wi-Fi',wifi],['Chip temperature',s.chip===-999?'—':s.chip+' °C'],['PTT over HID',s.hid?'Ready':'Blocked'],
+    ['Position / status',s.beacons+' / '+s.reports],['Telemetry',s.tlmOn?s.telemetry+' sent':'Off'],
+    [s.fallback?'Fallback server':'Server',s.server||'—'],['Power bank','Unavailable over COM']]);
+  show('total',s.heard.length);
+  $('empty').hidden=!!s.heard.length;
+  s.heard.sort((a,b)=>a.age-b.age);
+  $('recent').replaceChildren(...s.heard.slice(0,5).map(h=>stationRow([h.id,age(h.age),h.path||'Direct',h.count,distance(h)])));
+  listStations();
+  show('last','Updated '+stamp(0));
+  pairs('diag',[['TX on restart',s.txSaveError?'Unconfirmed':s.txSaved?'After calibration':'Off'],
+    ['Valid RX / forwarded / TX',s.rx+' / '+s.sent+' / '+s.tx],['USB errors',s.errors],
+    ['IS → RF decision',reasons[s.decision]||s.decision],['Eligible / rejected',s.eligible+' / '+s.refused],
+    ['Bad FCS',s.bad],['Blocked RF → IS',s.blocked],['Last RF → IS block',reasons[s.rfReason]||s.rfReason],['Duplicates / lost',s.duplicates+' / '+s.lost],
+    ['Audio uptime',age(s.audioSec)],['USB stream starts',s.usbStarts],['Wi-Fi drops',s.wifiLosses],['Verified APRS-IS sessions',s.sessions],
+    ['OTA updates',s.updating?'Verifying':s.ota?'Available':'Unavailable'],
+    ['Digipeater',['Off','WIDE1-1','Own callsign','WIDE1-1 and callsign'][profile?.digi]||'—'],
+    ['RF position beacon',profile?.minutes?profile.minutes+' min':'Off'],
+    ['USB recoveries',s.recovering?'Reconnecting':s.recoveries],['RF beacons / repeats',s.rfPositions+' / '+s.digiTx],
+    ['KISS TCP',s.kissConnected?'Client connected':s.kissReady?'Listening on 8001':profile?.kiss?'Waiting':'Off'],
+    ['KISS transmissions',s.kissTx],['TX errors',s.txerr],['Last USB TX error',s.stage?'Stage '+s.stage+' · '+s.usb_rc:'—'],['Minimum free heap',Math.floor(s.heap/1024)+' KiB']]);
+  if(first) for (const name of settings) $(name).value=s[name]||'';
+  if(document.activeElement!==$('noise') && !$('noise').value && s.noise)$('noise').value=s.noise;
+  first=false;
+  $('update').hidden=!s.ota;
+  show('otaHint',!s.ota?'Install the OTA partition table over COM first.':s.updating?'Checking firmware. Keep the panel open.':
+    (saved||s.mode?'Stop TX first. ':'')+'Choose a newer signed OTA file. Keep AIOC connected and the panel open through verification.');
+  for(const form of [$('tune'),$('update')]) form.querySelector('button').disabled=!!(saved||s.mode||s.ptt||s.updating||s.testing||writing);
+}
+
+function release(){
+  if(!ping)return;
+  ping='';
+  fetch('/stop',{method:'POST',headers:{'X-AIOCgate':'1'},redirect:'error',keepalive:true}).catch(()=>{});
+}
+async function api(path,body){
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),path==='/update'?120000:path==='/tx'?3500:8000);
+  try{
+    const reply=await fetch(path,{method:body===undefined?'GET':'POST',body,redirect:'error',
+      headers:body===undefined?{}:{'X-AIOCgate':'1'},cache:'no-store',signal:controller.signal});
+    if(!reply.ok)throw new Error(path==='/update'?'Request rejected. Check the OTA file, signing key and version.':
+      path==='/settings'?'Request rejected. Check the network, station and server fields.':'Request rejected. Check the mode and settings.');
+    return body===undefined||(path==='/tx'&&body.startsWith('PING '))?await reply.json():await reply.text();
+  }finally{clearTimeout(timeout)}
+}
+async function poll(){
+  const id=++generation;
+  clearTimeout(timer);
+  try{
+    const state=await (ping?api('/tx',ping):api('/state'));
+    if(id!==generation)return;
+    if(state.mode!==1||state.autoTx)ping='';
+    render(state);
+    if($('msg').dataset.stale||$('msg').textContent==='Connecting to the iGate…')note('msg','');
+    delete $('msg').dataset.stale;
+    try{await extras(state,id)}catch{
+      if(id===generation)note('activityHint','Could not refresh activity or profile. Retrying…',true);
+    }
+  }catch(e){
+    if(id!==generation)return;
+    ping='';
+    stale=true;$('stop').disabled=false;$('dashboard').classList.add('dim');show('last','Offline');
+    $('sendMail').disabled=$('saveProfile').disabled=true;
+    $('rfTest').disabled=$('restart').disabled=$('auto').disabled=$('cal').disabled=$('start').disabled=true;
+    for(const form of [$('tune'),$('update')]) form.querySelector('button').disabled=true;
+    $('msg').dataset.stale='1';
+    show('msg','Connection lost. Autonomous TX may still be active. Reconnecting…');
+  }finally{if(id===generation)timer=setTimeout(poll,ping?1200:2500)}
+}
+async function send(path,body){
+  if(writing||((stale||latest?.testing||latest?.updating)&&path!=='/stop'))return;
+  if(path==='/stop')ping='';
+  writing=true; clearTimeout(timer); const id=++generation;
+  const update=path==='/update',restart=path==='/restart';
+  $('sendMail').disabled=$('saveProfile').disabled=true;
+  if(path==='/settings')note('saveHint','Checking profile…');
+  $('rfTest').disabled=$('restart').disabled=$('auto').disabled=$('cal').disabled=$('start').disabled=true;
+  note('msg',update?'Uploading firmware. Keep the board powered.':'Waiting for the board…');
+  delete $('msg').dataset.stale;
+  let delay=0;
+  try{
+    const reply=await api(path,body);
+    if(id!==generation)return;
+    if(path==='/message'){
+      const cancel=body.startsWith('CANCEL ');
+      if(!cancel){$('body').value='';$('body').oninput()}
+      note('mailHint',cancel?'Retries stopped.':'Message accepted. Check below for an acknowledgement.');
+      refresh=0;show('msg','');return;
+    }
+    if(path==='/settings'){
+      delay=5000;profile=null;refresh=0;$('settings').hidden=true;$('msg').dataset.stale='1';
+      show('msg','Profile received. Reconnecting… Check the IP if you changed networks.');return;
+    }
+    if(path==='/tx' && body==='RF TEST'){show('msg','');return}
+    if(path==='/tx' && body==='AUTO RESUME'){
+      $('stop').disabled=false;
+      show('msg','');return;
+    }
+    if(path==='/tx'){
+      if(!/^PING [0-9a-f]{8}$/.test(reply))throw new Error('Invalid session');
+      ping=reply; $('stop').disabled=false;
+      if(document.hidden)release();
+      show('msg',''); return;
+    }
+    first=true;
+    if(restart){delay=5000;$('msg').dataset.stale='1';show('msg','Restarting the board. Reconnecting…');return}
+    if(update){delay=5000;$('file').value='';$('msg').dataset.stale='1'}
+    show('msg',update?'Image accepted. Waiting for restart and verification…':path==='/stop'?'Checking TX has stopped…':body==='RX AUTO'?'':'Audio settings applied.');
+    if(path==='/stop')$('msg').dataset.stale='1';
+  }catch(e){
+    if(path==='/message'||path==='/settings')note(path==='/message'?'mailHint':'saveHint','Request unconfirmed. Check status before trying again.',true);
+    note('msg',e.message.startsWith('Request')?e.message:'Request unconfirmed. Check the board and PTT locally.',true);
+  }finally{
+    writing=false;
+    if(id===generation)timer=setTimeout(poll,delay);
+  }
+}
+$('cal').onclick=()=>send('/tune','RX AUTO');
+$('auto').onclick=()=>{
+  if(!document.hidden && confirm('Enable autonomous RF transmission after restarts and power loss? Stop TX clears this setting. Confirm authorization, antenna, 144.800 MHz simplex FM, VOX off, power, audio and TX timeout.'))
+    send('/tx','AUTO RESUME');
+};
+$('start').onclick=()=>{
+  if(!document.hidden && confirm('Enable supervised TX for local APRS messages? Confirm authorization, calibration and supervision. Keep this tab visible. Supervision expires within six seconds of lost contact.'))
+    send('/tx','LIVE SUPERVISED DIRECT');
+};
+$('stop').onclick=()=>send('/stop','');
+$('rfTest').onclick=()=>{
+  if(!document.hidden && confirm('Transmit a single public RF status containing a test ID? No coordinates, digipeater or retry. Check the radio and antenna.'))
+    send('/tx','RF TEST');
+};
+$('restart').onclick=()=>{
+  if(!document.hidden && confirm('Restart the board and clear counters and messages? Saved TX resumes after recalibration and reconnection.'))
+    send('/restart','RESTART');
+};
+$('tune').onsubmit=e=>{e.preventDefault();send('/tune','SET '+settings.map(n=>Number($(n).value)).join(' '))};
+$('update').onsubmit=e=>{
+  e.preventDefault();const file=$('file').files[0];
+  if(!file||file.size<4096||file.size>2097152)return note('msg','Invalid OTA file size. Choose the signed application only.',true);
+  if(confirm('Install this signed application and restart in RX? Keep the board powered, AIOC connected and this page open until verification completes.'))send('/update',file);
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)release();
+  if(!writing)poll();
+});
+window.addEventListener('pagehide',()=>{release();clearTimeout(timer);generation++});
+window.addEventListener('pageshow',e=>{if(e.persisted)poll()});
+navigate();
+</script>
+</body>
+</html>
