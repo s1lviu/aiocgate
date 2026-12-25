@@ -154,7 +154,7 @@ label input,select,input{font-size:16px}#map{height:328px}footer{flex-wrap:wrap;
 </header>
 <main id="content" tabindex="-1">
 <p role="status" id="msg">Connecting to the iGate…</p>
-<p id="loud" role="alert" hidden>RX audio clipped in the last minute. Turn the radio volume down slightly and check the meter.</p>
+<p id="loud" role="alert" hidden>RX audio is clipping at the AIOC input. Lower the radio volume slightly.</p>
 <div class="row title"><h1 id="pageTitle">Overview</h1><span class="hint" id="last"></span></div>
 <div id="views" hidden>
 <section id="overview">
@@ -168,8 +168,8 @@ label input,select,input{font-size:16px}#map{height:328px}footer{flex-wrap:wrap;
 </section>
 <section class="panel receiver">
 <div class="row"><h2>Receiver</h2><b class="badge" id="usb"></b></div>
-<div class="row level"><span>Audio peak</span><strong id="peak">—</strong></div>
-<div class="bar" role="meter" aria-label="Peak level in dBFS" aria-valuemin="-80" aria-valuemax="0" id="meter"><i id="fill"></i></div>
+<div class="row level"><span>Decoder peak</span><strong id="peak">—</strong></div>
+<div class="bar" role="meter" aria-label="Decoder peak in dBFS" aria-valuemin="-80" aria-valuemax="0" id="meter"><i id="fill"></i></div>
 <div class="axis"><span>−80</span><span>−60</span><span>−40</span><span>−20</span><span>0</span></div>
 <div id="current"></div>
 <a class="go" href="#radio">Radio controls →</a>
@@ -716,14 +716,19 @@ function render(s){
     s.mode?'Another session controls TX.':blocked||(!s.learned?'Recalibrate RX before enabling autonomous TX.':'Ready for supervised or autonomous TX.'));
   $('auto').title=$('auto').disabled?$('txHint').textContent:'Enable autonomous TX';
   badge('usb',s.ptt?'Transmitting':s.audio?'AIOC online':'No audio',s.audio&&!s.ptt);
-  const db=Math.max(-80,Math.min(0,20*Math.log10(s.peak/32768)));
+  const dbfs=v=>Math.max(-80,Math.min(0,20*Math.log10(v/32768)));
+  const db=dbfs(s.decoderPeak);
   $('fill').style.clipPath='inset(0 '+(-db*1.25)+'% 0 0)';
   $('meter').setAttribute('aria-valuenow',db.toFixed(1));
-  const peak=s.peak?db.toFixed(1)+' dBFS':'—',signal=!s.audio||!s.noise||s.ptt?'Unknown':s.idle?'Clear':'Busy or waiting';
+  const peak=s.decoderPeak?db.toFixed(1)+' dBFS':'—',signal=!s.audio||!s.noise||s.ptt?'Unknown':s.idle?'Clear':'Busy or waiting';
+  const input=s.peak?dbfs(s.peak).toFixed(1)+' dBFS':'—';
+  const gain=s.rxGain?(20*Math.log10(s.rxGain/256)).toFixed(1)+' dB':'—';
+  const clip=(s.clip/10000).toFixed(3)+' %';
   const wifi=s.wifi?(s.rssi?s.rssi+' dBm':'Connected'):'Offline';
   show('peak',peak);
-  pairs('current',[['Channel',signal],['USB errors',s.errors],['Wi-Fi signal',wifi],['Chip temperature',s.chip===-999?'—':s.chip+' °C']]);
-  pairs('audio',[['Peak',peak],['RMS / peak PCM',s.rms+' / '+s.peak],['Clipping',(s.clip/10000).toFixed(3)+' %'],
+  pairs('current',[['Input peak',input],['Auto RX gain',gain],['Input clipping',clip],['Channel',signal],['USB errors',s.errors],['Wi-Fi signal',wifi],['Chip temperature',s.chip===-999?'—':s.chip+' °C']]);
+  pairs('audio',[['Input peak',input],['Input RMS / peak PCM',s.rms+' / '+s.peak],['Input clipping',clip],
+    ['AIOC gain',s.rxUnity?'1×':'Unverified'],['Auto RX gain',gain],['Decoder peak',peak],
     ['Noise floor',s.noise?s.noise+' RMS · '+(s.learned?'auto':'manual'):'—'],['Channel',signal],['AFSK',s.dcd?'Detected':'—']]);
   badge('is','APRS-IS '+['off','waiting','connecting','verified','rejected','error'][s.is],s.is===3);
   pairs('net',[['Wi-Fi',wifi],['Chip temperature',s.chip===-999?'—':s.chip+' °C'],['PTT over HID',s.hid?'Ready':'Blocked'],

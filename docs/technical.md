@@ -15,6 +15,8 @@ The ESP32-S3 is the USB host, AFSK modem, packet router and HTTPS server. The br
 | Services | [station.c](../main/station.c), [beacon.c](../main/beacon.c) and [kiss.c](../main/kiss.c) implement messages, telemetry, position reports, fill-in repeating and KISS. |
 | Local control | [admin.c](../main/admin.c) serves the [dashboard](../main/index.html), announces HTTPS with mDNS and handles signed OTA. [config.c](../main/config.c) manages NVS and serial setup. |
 
+On connection, AIOCgate requests 1× RX gain before the stream starts. It clears only a recognized boost in the AIOC's volatile AUDIO_RX register and never saves it to flash. Software gain still runs if that register cannot be verified. For each 20 ms window, the decoder gets up to 32× gain with 6 dB headroom. The noise floor, input peaks and clip counts use the original samples. The overload warning requires at least 10 samples at the ADC limit and substantial AC in each of six consecutive windows. It clears after four seconds without another sustained overload.
+
 ## Routing decisions
 
 - **RF to APRS-IS** uses a verified session. The firmware checks AX.25 framing and FCS, filters prohibited paths including RFONLY, NOGATE, TCPIP and TCPXX, and blocks queries and loops. It uses `qAR` for direct eligible local stations when ready to gate back to RF and `qAO` otherwise. The 16-entry duplicate cache ignores changing digipeater paths for 30 seconds. Uplink packets expire after five seconds.

@@ -59,8 +59,14 @@ static void on_frame(const uint8_t *frame,unsigned len) {
     } else if (r==BAD_FCS) bad++;
 }
 int main(void) {
-    int16_t v;
-    while (fread(&v, sizeof(v), 1, stdin)) afsk_sample(v);
+    rx_level_t level={0};
+    int16_t pcm[RX_SAMPLES];
+    size_t n;
+    while ((n=fread(pcm,sizeof *pcm,RX_SAMPLES,stdin))) {
+        memset(pcm+n,0,(RX_SAMPLES-n)*sizeof *pcm);
+        rx_level(&level,pcm);
+        for (size_t i=0;i<n;i++) afsk_sample(pcm[i]);
+    }
     printf("%u %u",good,bad);
 }
 """
@@ -84,6 +90,11 @@ with TemporaryDirectory(dir=root) as tmp:
         actual = check_output([exe], input=data)
         print(actual, "expected", expected)
         assert actual == expected
+
+    weak=array("h", (-96+16*round(x/640) for x in array("h",signal())))
+    strong=array("h", (x*5 for x in array("h",signal())))
+    click=array("h",[32752]*88+[-96]*872)
+    assert check_output([exe],input=(click+weak+strong+weak).tobytes())==b"3 0"
 
     for g in (0.18,0.25,0.4,1.0,2.5,4.0,4.8):
         stream=b"".join(signal(gain=g, offset=i,noise=1200,skew=(i-10)*.0001) for i in range(20))

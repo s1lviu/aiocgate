@@ -7,7 +7,8 @@ const zlib=require('node:zlib');
 const source=fs.readFileSync(path.join(__dirname,'..','main','admin.c'),'utf8');
 const csp=source.match(/"(default-src [^"]+)"/)[1];
 const html=fs.readFileSync(path.join(__dirname,'..','main','index.html'),'utf8');
-const state={call:'YO0GW-10',version:'2.0.0-beta.17',server:'euro.aprs2.net',rfPositions:0,digiTx:0,kissTx:0,recoveries:1,up:97645,audio:1,wifi:1,is:3,learned:1,autoTx:0,loud:0,
+const state={call:'YO0GW-10',version:'2.0.0-beta.18',server:'euro.aprs2.net',rfPositions:0,digiTx:0,kissTx:0,recoveries:1,up:97645,audio:1,wifi:1,is:3,learned:1,autoTx:0,loud:0,
+  rxGain:1024,decoderPeak:16320,rxUnity:1,
   txSaved:0,txPending:0,txSaveError:0,
   audioSec:97640,usbStarts:1,wifiLosses:2,sessions:3,peak:4080,rms:411,clip:0,dcd:0,idle:1,errors:0,rx:2411,bad:22,sent:2125,blocked:1,
   duplicates:2,lost:0,tx:34,mode:1,ptt:0,hid:1,txerr:0,decision:'eligible',rfReason:'path',eligible:2,
@@ -112,6 +113,9 @@ const activity={mail:[{age:87,state:0,rf:0,id:'AB',ticket:5,peer:'YO0MOB-7',text
         if(process.env.PANEL_PREVIEW)await p.screenshot({path:path.join(process.env.PANEL_PREVIEW,name+'-'+width+'.png'),fullPage});
       };
       assert(monitorReads>0);
+      assert.equal(await p.innerText('#peak'),'-6.1 dBFS');
+      assert.match(await p.innerText('#current'),/12\.0 dB/);
+      assert(await p.locator('#loud').isHidden());
       assert(await p.locator('#controls').isVisible() && await p.locator('#stop').isVisible());
       assert.equal(await p.locator('input[type=password]:visible').count(),0);
       assert.equal(await p.locator('#settings input[type=password]').count(),secure?1:0);
@@ -203,7 +207,7 @@ const activity={mail:[{age:87,state:0,rf:0,id:'AB',ticket:5,peer:'YO0MOB-7',text
       await p.getByText('TX pending',{exact:true}).waitFor();
       assert(await p.locator('#stop').isEnabled() && await p.locator('#cal').isDisabled());
       assert(await p.locator('#auto').isHidden());
-      state.loud=60;
+      state.loud=4;
       state.noise=1280;
       state.learned=1;
       await p.click('#stop');
@@ -214,6 +218,7 @@ const activity={mail:[{age:87,state:0,rf:0,id:'AB',ticket:5,peer:'YO0MOB-7',text
       state.txSaveError=1;
       await p.reload();
       await p.getByText('Check memory',{exact:true}).waitFor();
+      assert(await p.locator('#loud').isHidden());
       assert(await p.locator('#stop').isEnabled() && await p.locator('#restart').isDisabled());
       state.txSaveError=0;
       await p.reload();

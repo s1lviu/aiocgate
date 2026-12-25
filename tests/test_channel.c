@@ -13,6 +13,46 @@ static void on_frame(const uint8_t *frame,unsigned len)
     assert(0 && "unexpected frame");
 }
 
+static void check_levels(void)
+{
+    int16_t pcm[RX_SAMPLES];
+    rx_level_t level={0};
+    for (unsigned i=0;i<RX_SAMPLES;i++) pcm[i]=i%2?-128:-80;
+    rx_window_t w=rx_level(&level,pcm);
+    assert(w.dc==-104 && w.peak==128 && w.varying && level.gain==RX_UNITY);
+    // A short full-scale transient followed by the low MONI level on the Quansheng.
+    for (unsigned i=0;i<88;i++) pcm[i]=32752;
+    w=rx_level(&level,pcm);
+    assert(w.clipped==88 && !level.hold && pcm[0]<=16384);
+    for (unsigned n=0;n<25;n++) {
+        for (unsigned i=0;i<RX_SAMPLES;i++) pcm[i]=i%2?32:-224;
+        pcm[0]=-560;
+        w=rx_level(&level,pcm);
+        assert(!w.clipped && !level.hold && w.peak==560 && pcm[0]>=-16384);
+    }
+    assert(level.gain>28*RX_UNITY && pcm[0]<-15500);
+    for (unsigned n=0;n<10;n++) {
+        for (unsigned i=0;i<RX_SAMPLES;i++) pcm[i]=i%2?32500:-32500;
+        w=rx_level(&level,pcm);
+        assert(!w.clipped && !level.hold && level.gain<RX_UNITY && pcm[1]<=16384);
+    }
+    for (unsigned n=0;n<6;n++) {
+        for (unsigned i=0;i<RX_SAMPLES;i++) pcm[i]=i%2?32752:-32768;
+        w=rx_level(&level,pcm);
+        assert(w.clipped==RX_SAMPLES && w.peak==32768 && pcm[0]==-16384);
+        assert(!!level.hold==(n==5));
+    }
+    memset(pcm,0,sizeof pcm);
+    for (unsigned n=0;n<200;n++) rx_level(&level,pcm);
+    assert(!level.hold && level.gain==RX_UNITY);
+    for (unsigned n=0;n<10;n++) {
+        for (unsigned i=0;i<RX_SAMPLES;i++) pcm[i]=-32768;
+        w=rx_level(&level,pcm);
+        assert(!w.varying && !level.hold);
+    }
+    puts("PASS: RX gain, quiet DC, MONI click, weak audio, strong clean input, sustained overload, recovery");
+}
+
 static void check(unsigned hz,unsigned peak,unsigned background,bool expected)
 {
     afsk_reset();
@@ -56,8 +96,8 @@ int main(void)
     assert(learn_floor(&p,1200,4200,0,true)==1200 && !p.muted);
     assert(!rx_busy(1200,0,1100,4200,0,true,false));
     assert(!learn_floor(&p,0,0,0,false));
-    assert(overload_hold(0,4)==0 && overload_hold(0,5)==60 && overload_hold(1,0)==0);
-    puts("PASS: squelched DC offset, unmuted noise, clipping hold, busy audio, dropouts, two radio levels");
+    check_levels();
+    puts("PASS: squelched DC offset, unmuted noise, busy audio, dropouts, two radio levels");
     assert(channel_busy(0,1200,false));
     assert(channel_busy(1200,1200,true));
     check(0,0,2080,false);

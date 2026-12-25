@@ -28,7 +28,7 @@ typedef struct {
     atomic_uint wifi, wifi_error, wifi_losses, sessions, is, sent, dropped, duplicates;
     atomic_uint positions, reports;
     atomic_uint rms, clip_ppm, dcd, idle, tx, ptt, tx_err, approved, rejected, bench_ok;
-    atomic_uint loud, quiet_peak, learned;
+    atomic_uint loud, quiet_peak, learned, rx_gain, decoder_peak, rx_unity;
     atomic_uint rf_id, rf_sent, rf_next;
     atomic_bool autonomous, recalibrate, tx_saved, tx_pending, tx_save_error;
     atomic_int usb_rc;

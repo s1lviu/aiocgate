@@ -178,7 +178,45 @@ static inline bool rx_busy(unsigned floor,unsigned quiet_peak,unsigned rms,unsig
            peak>quiet_peak+quiet_peak/4 || rms*4<floor*3 || rms*4>floor*5;
 }
 
-static inline unsigned overload_hold(unsigned previous,unsigned saturated)
+enum { RX_SAMPLES=960, RX_UNITY=256 }; // 20 ms at 48 kHz, gain in Q8.
+typedef struct { unsigned gain,hot,hold; } rx_level_t;
+typedef struct {
+    uint64_t energy;
+    unsigned peak,clipped;
+    int dc;
+    bool varying;
+} rx_window_t;
+
+// Measure before applying gain. A squelch click can hit the rails even at low volume.
+static inline rx_window_t rx_level(rx_level_t *level,int16_t pcm[RX_SAMPLES])
 {
-    return saturated>=5 ? 60 : (previous ? previous-1 : 0);
+    rx_window_t w={0};
+    int sum=0;
+    for (unsigned i=0;i<RX_SAMPLES;i++) {
+        int v=pcm[i];
+        unsigned mag=v<0?-v:v;
+        if (mag>w.peak) w.peak=mag;
+        w.clipped+=mag>=32736; // Within two steps of the 12-bit ADC limit.
+        w.energy+=mag*mag;
+        sum+=v;
+    }
+    w.dc=sum/RX_SAMPLES;
+    uint64_t ac=w.energy*RX_SAMPLES-(uint64_t)((int64_t)sum*sum);
+    w.varying=ac!=0;
+
+    // Six consecutive windows with >=1% at the rails and substantial AC.
+    if (w.clipped>=10 && ac>=2048ULL*2048*RX_SAMPLES*RX_SAMPLES) {
+        if (level->hot<6) level->hot++;
+    } else level->hot=0;
+    if (level->hot==6) level->hold=200; // Four seconds covers a dashboard poll.
+    else if (level->hold) level->hold--;
+
+    // Keep 6 dB of headroom. Attenuate immediately, restore gain gradually.
+    unsigned target=16384u*RX_UNITY/(w.peak?w.peak:1);
+    if (target>32*RX_UNITY) target=32*RX_UNITY;
+    if (ac<48ULL*48*RX_SAMPLES*RX_SAMPLES && target>RX_UNITY) target=RX_UNITY;
+    unsigned gain=level->gain?level->gain:RX_UNITY;
+    level->gain=target<gain?target:gain+(target-gain+3)/4;
+    for (unsigned i=0;i<RX_SAMPLES;i++) pcm[i]=(int)pcm[i]*(int)level->gain/RX_UNITY;
+    return w;
 }

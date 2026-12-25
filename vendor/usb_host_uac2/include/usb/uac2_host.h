@@ -506,7 +506,8 @@ esp_err_t uac2_host_device_write(uac2_host_device_handle_t dev,
                                  const uint8_t *data, uint32_t size,
                                  uint32_t timeout_ms);
 
-// AIOC 1209:7388 only. Read-only register checks and CM108 GPIO3 output.
+// AIOC 1209:7388 only. Select the direct ADC path before capture, without saving to flash.
+esp_err_t uac2_aioc_rx_unity(uac2_host_device_handle_t handle);
 esp_err_t uac2_aioc_check(uac2_host_device_handle_t handle);
 esp_err_t uac2_aioc_ptt(uac2_host_device_handle_t handle, bool active);
 

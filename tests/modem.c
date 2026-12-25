@@ -50,11 +50,15 @@ int main(int argc, char **argv)
     raw=argc==2 && !strcmp(argv[1],"--frames");
     if (argc==2 && !raw) return !afsk_encode("YO0TX-10",argv[1],8000,200,40,sink,stdout);
     if (argc!=1 && !raw) return 2;
-    int16_t sample[4096];
+    rx_level_t level={0};
+    int16_t sample[RX_SAMPLES];
     size_t n;
-    while ((n=fread(sample,sizeof *sample,4096,stdin)))
+    while ((n=fread(sample,sizeof *sample,RX_SAMPLES,stdin))) {
+        memset(sample+n,0,(RX_SAMPLES-n)*sizeof *sample);
+        rx_level(&level,sample);
         for (size_t i=0;i<n;i++)
             if (afsk_sample(sample[i]) && demod.tone_busy) last_dcd=demod.samples;
+    }
     if (raw) {
         fprintf(stderr,"DCD in previous 350 ms: %u/%u, RF->IS eligible %u",valid-no_carrier,valid,routed);
         for (unsigned i=1;i<RF_REASONS;i++) if (refused[i])

@@ -112,6 +112,7 @@ static esp_err_t json_status(httpd_req_t *req)
       "{\"call\":\"%s\",\"version\":\"%s\",\"up\":%lld,\"audio\":%u,\"wifi\":%u,\"is\":%u,"
       "\"audioSec\":%u,\"usbStarts\":%u,\"wifiLosses\":%u,\"sessions\":%u,"
       "\"peak\":%u,\"rms\":%u,\"clip\":%u,\"dcd\":%u,\"idle\":%u,\"errors\":%u,"
+      "\"rxGain\":%u,\"decoderPeak\":%u,\"rxUnity\":%u,"
       "\"rx\":%u,\"bad\":%u,\"sent\":%u,\"blocked\":%u,\"duplicates\":%u,\"lost\":%u,"
       "\"tx\":%u,\"mode\":%u,\"ptt\":%u,\"hid\":%u,\"txerr\":%u,\"decision\":\"%s\",\"rfReason\":\"%s\","
       "\"eligible\":%u,\"refused\":%u,\"chip\":%d,\"rssi\":%d,\"beacons\":%u,\"reports\":%u,"
@@ -124,7 +125,8 @@ static esp_err_t json_status(httpd_req_t *req)
       "\"noise\":%u,\"heap\":%u,\"stage\":%u,\"usb_rc\":%d,\"updating\":%u,\"heard\":[",
       config.call,esp_app_get_description()->version,tick_ms()/1000LL,stats.rx,stats.wifi,stats.is,
       stats.audio_seconds,stats.usb_starts,stats.wifi_losses,stats.sessions,
-      stats.peak,stats.rms,stats.clip_ppm,stats.dcd,stats.idle,stats.audio_errors,stats.good,
+      stats.peak,stats.rms,stats.clip_ppm,stats.dcd,stats.idle,stats.audio_errors,
+      stats.rx_gain,stats.decoder_peak,stats.rx_unity,stats.good,
       stats.bad,stats.sent,stats.blocked,stats.duplicates,stats.dropped,stats.tx,stats.tx_active,
       stats.ptt,stats.hid,stats.tx_err,reasons[stats.last_reason],rf_reasons[stats.rf_reason],stats.approved,stats.rejected,
       stats.chip,stats.rssi,stats.positions,stats.reports,stats.telemetry,(unsigned)stats.publish_telemetry,

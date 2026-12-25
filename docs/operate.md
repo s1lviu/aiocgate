@@ -25,7 +25,9 @@ The local grid and station list use data from the board. Turning on **Street map
 
 Use analog simplex FM, disable VOX and receive tone filtering, and select your local APRS frequency. This version advertises **144.800 MHz** in position packets. If your channel differs, leave position reporting off until the beacon text and panel have been adapted. AIOC carries audio and PTT. It cannot confirm the radio channel, power, timeout or antenna.
 
-Set a moderate volume and keep it steady. AIOCgate can learn either a squelched or open receiver. Leave about eight seconds of steady background for calibration. A tight squelch can clip the beginning of a packet. If the panel reports clipping, reduce volume a little and check the next received signals. Clipping is an input-level warning, not a received signal strength measurement.
+Start at moderate volume and allow eight seconds of steady background for calibration. AIOCgate can learn either a squelched or open receiver. A tight squelch can cut off the beginning of a packet.
+
+**Input peak** and **Input clipping** show the original USB audio. **Auto RX gain** shows the gain used at the **Decoder peak** each second. Brief clicks when squelch opens can register on the input meter. Only sustained overload triggers the warning. If it appears, lower the radio volume slightly. Software cannot recover audio already clipped by the AIOC. RX gain leaves the radio volume knob and TX level unchanged.
 
 A valid frame increments RX. For forwarding, look for **RF>IS · Sent** in the log. Duplicates, stale frames and prohibited paths are filtered. A successful socket write alone cannot confirm how another service displays a packet.
 

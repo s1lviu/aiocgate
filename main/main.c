@@ -69,8 +69,12 @@ static void receive_audio(uac2_host_device_handle_t rx,uint8_t addr)
     const uac2_host_stream_config_t stream={.channels=1,.bit_resolution=16,.sample_freq=48000};
     uint32_t hz=0;
     if (uac2_host_device_get_info(rx,&info)!=ESP_OK ||
-        info.vid!=0x1209 || info.pid!=0x7388 ||
-        uac2_host_device_start(rx,&stream)!=ESP_OK ||
+        info.vid!=0x1209 || info.pid!=0x7388) {
+        stats.audio_errors++;
+        return;
+    }
+    stats.rx_unity=uac2_aioc_rx_unity(rx)==ESP_OK;
+    if (uac2_host_device_start(rx,&stream)!=ESP_OK ||
         uac2_host_device_get_stream_info(rx,&active)!=ESP_OK ||
         active.ep_addr!=0x81 || active.sub_slot_size!=2 ||
         uac2_host_device_get_sample_rate(rx,&hz)!=ESP_OK || hz!=48000) {
@@ -79,11 +83,11 @@ static void receive_audio(uac2_host_device_handle_t rx,uint8_t addr)
     }
     // Force an HDLC abort so a partial frame cannot span a USB disconnection.
     afsk_reset();
-    int16_t pcm[480];
-    unsigned peak=0, frames=0, dropped=0;
-    uint64_t energy=0,window_energy=0;
-    int window_sum=0;
-    unsigned window_peak=0;
+    int16_t pcm[RX_SAMPLES];
+    unsigned filled=0, peak=0, frames=0, dropped=0;
+    unsigned decoder_peak=0, gain=RX_UNITY;
+    uint64_t energy=0;
+    rx_level_t level={0};
     noise_profile_t baseline={0};
     stats.loud=stats.quiet_peak=stats.learned=0;
     unsigned saturated=0;
@@ -101,65 +105,62 @@ static void receive_audio(uac2_host_device_handle_t rx,uint8_t addr)
     stats.rx=1;
     while (!lost) {
         uint32_t n=0;
-        if (uac2_host_device_read(rx,(uint8_t *)pcm,sizeof pcm,&n,250)!=ESP_OK ||
-            !n || n%2 || n>sizeof pcm) {
+        if (uac2_host_device_read(rx,(uint8_t *)pcm+filled,sizeof pcm-filled,&n,250)!=ESP_OK ||
+            !n || n%2 || n>sizeof pcm-filled) {
             if (lost) break;
             stats.audio_errors++;
             rx_fault();
             break;
         }
-        bool checked_channel=false;
-        for (unsigned i=0; i<n/2; i++) {
-            unsigned magnitude=abs((int)pcm[i]);
-            if (magnitude>peak) peak=magnitude;
-            if (magnitude>window_peak) window_peak=magnitude;
-            window_sum+=pcm[i];
-            window_energy+=magnitude*magnitude;
-            saturated+=magnitude>=32440;
-            if (afsk_sample(pcm[i])) {
-                unsigned rms=(unsigned)sqrtf((float)window_energy/960);
-                stats.dcd=demod.tone_busy;
-                int dc=window_sum/960;
-                bool varying=window_energy*960>(uint64_t)((int64_t)window_sum*window_sum);
-                if (stats.recalibrate && !stats.tx_active) {
-                    baseline=(noise_profile_t){0};
-                    tuning.noise=stats.learned=stats.quiet_peak=0;
-                    stats.recalibrate=false;
-                }
-                if (!tuning.noise && !stats.tx_active) {
-                    unsigned level=learn_floor(&baseline,rms,window_peak,dc,varying);
-                    if (level && !tuning.noise) {
-                        stats.quiet_peak=baseline.muted?baseline.peak:0;
-                        stats.learned=1;
-                        tuning.noise=level;
-                        signal_busy(1500);
-                    }
-                }
-                if (stats.tx_active!=BENCH && rx_busy(tuning.noise,stats.quiet_peak,rms,window_peak,
-                                                      dc,varying,saturated!=0))
-                    signal_busy(350);
-                stats.idle=idle_channel();
-                checked_channel=true;
-                frames+=960;
-                energy+=window_energy;
-                window_energy=0;
-                window_sum=0;
-                window_peak=0;
+        filled+=n;
+        if (filled<sizeof pcm) continue;
+        filled=0;
+        if (stats.recalibrate && !stats.tx_active) {
+            baseline=(noise_profile_t){0};
+            level=(rx_level_t){0};
+            tuning.noise=stats.learned=stats.quiet_peak=0;
+            stats.recalibrate=false;
+        }
+        rx_window_t w=rx_level(&level,pcm);
+        for (unsigned i=0;i<RX_SAMPLES;i++) afsk_sample(pcm[i]);
+        stats.loud=(level.hold+49)/50;
+        stats.dcd=demod.tone_busy;
+        unsigned rms=(unsigned)sqrtf((float)w.energy/RX_SAMPLES);
+        if (!tuning.noise && !stats.tx_active) {
+            unsigned floor=learn_floor(&baseline,rms,w.peak,w.dc,w.varying);
+            if (floor && !tuning.noise) {
+                stats.quiet_peak=baseline.muted?baseline.peak:0;
+                stats.learned=1;
+                tuning.noise=floor;
+                signal_busy(1500);
             }
         }
-        if (checked_channel && stats.tx_pending && !lost) resume_if_ready();
+        if (stats.tx_active!=BENCH && rx_busy(tuning.noise,stats.quiet_peak,rms,w.peak,
+                                              w.dc,w.varying,w.peak>=32440))
+            signal_busy(350);
+        stats.idle=idle_channel();
+        frames+=RX_SAMPLES;
+        energy+=w.energy;
+        saturated+=w.clipped;
+        if (w.peak>peak) peak=w.peak;
+        unsigned adjusted=w.peak*level.gain/RX_UNITY;
+        if (adjusted>=decoder_peak) {
+            decoder_peak=adjusted;
+            gain=level.gain;
+        }
+        if (stats.tx_pending && !lost) resume_if_ready();
         job_t job;
-        if (!lost && checked_channel && next_job(&job) && radio_transmit(rx,addr,&job)) {
+        if (!lost && next_job(&job) && radio_transmit(rx,addr,&job)) {
             afsk_reset();
-            window_energy=0;
-            window_sum=0;
-            window_peak=0;
+            level.hot=level.gain=0;
             dropped=0;
         }
         if (frames>=48000) {
             stats.rms=(unsigned)sqrtf((float)energy/frames);
             stats.clip_ppm=(uint32_t)(1000000ULL*saturated/frames);
-            stats.loud=overload_hold(stats.loud,saturated);
+            stats.rx_gain=gain;
+            stats.decoder_peak=decoder_peak;
+            decoder_peak=0;
             saturated=0;
             energy=0;
             frames-=48000;
@@ -177,6 +178,7 @@ static void receive_audio(uac2_host_device_handle_t rx,uint8_t addr)
     cancel_tx();
     tuning.noise=0;
     stats.learned=stats.quiet_peak=stats.loud=0;
+    stats.rx_gain=stats.decoder_peak=stats.rx_unity=0;
     stats.hid=stats.rx=stats.idle=stats.peak=stats.rms=stats.clip_ppm=0;
 }
 

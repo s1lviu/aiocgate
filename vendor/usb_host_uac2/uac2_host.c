@@ -779,6 +779,34 @@ static esp_err_t aioc_read_reg(uac2_device_t *dev, uint8_t reg, uint32_t *value)
     return err;
 }
 
+esp_err_t uac2_aioc_rx_unity(uac2_host_device_handle_t handle)
+{
+    uac2_iface_t *iface=NULL;
+    esp_err_t err=acquire_locked_iface(handle,&iface);
+    if (err!=ESP_OK) return err;
+    uac2_device_t *dev=iface->parent;
+    if (dev->desc_info.vid!=0x1209 || dev->desc_info.pid!=0x7388 || iface->iface_num!=2)
+        err=ESP_ERR_NOT_SUPPORTED;
+    uint32_t value=0;
+    if (err==ESP_OK) err=aioc_read_reg(dev,0x72,&value);
+    // AUDIO_RX bits 19:16 select the PGA at stream start. Never send STORE.
+    unsigned boost=(value>>16)&15;
+    if (boost>4) err=ESP_ERR_INVALID_RESPONSE;
+    if (err==ESP_OK && boost) {
+        uint8_t request[6]={1,0x72};
+        uint32_t direct=value&~0x000f0000u;
+        memcpy(request+2,&direct,sizeof direct);
+        err=ctrl_request(dev,0x21,9,0x300,3,sizeof request,request);
+        if (err==ESP_OK) {
+            xSemaphoreGive(dev->ctrl_mutex);
+            err=aioc_read_reg(dev,0x72,&value);
+            if (err==ESP_OK && value!=direct) err=ESP_ERR_INVALID_RESPONSE;
+        }
+    }
+    release_locked_iface(iface);
+    return err;
+}
+
 static esp_err_t aioc_control(uac2_host_device_handle_t handle, int mode)
 {
     uac2_iface_t *iface=NULL;
