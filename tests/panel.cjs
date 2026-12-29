@@ -7,11 +7,11 @@ const zlib=require('node:zlib');
 const source=fs.readFileSync(path.join(__dirname,'..','main','admin.c'),'utf8');
 const csp=source.match(/"(default-src [^"]+)"/)[1];
 const html=fs.readFileSync(path.join(__dirname,'..','main','index.html'),'utf8');
-const state={call:'YO0GW-10',version:'2.0.0-beta.18',server:'euro.aprs2.net',rfPositions:0,digiTx:0,kissTx:0,recoveries:1,up:97645,audio:1,wifi:1,is:3,learned:1,autoTx:0,loud:0,
+const state={call:'YO0GW-10',version:'2.0.0-beta.19',server:'euro.aprs2.net',rfPositions:0,digiTx:0,kissTx:0,recoveries:1,up:97645,audio:1,wifi:1,is:3,learned:1,autoTx:0,loud:0,
   rxGain:1024,decoderPeak:16320,rxUnity:1,
   txSaved:0,txPending:0,txSaveError:0,
   audioSec:97640,usbStarts:1,wifiLosses:2,sessions:3,peak:4080,rms:411,clip:0,dcd:0,idle:1,errors:0,rx:2411,bad:22,sent:2125,blocked:1,
-  duplicates:2,lost:0,tx:34,mode:1,ptt:0,hid:1,txerr:0,decision:'eligible',rfReason:'path',eligible:2,
+  duplicates:0,lost:0,tx:34,mode:1,ptt:0,hid:1,txerr:0,decision:'eligible',rfReason:'path',eligible:2,
   refused:7,chip:34,rssi:-42,beacons:4,reports:4,telemetry:0,tlmOn:0,ota:1,level:2000,
   lead:300,tail:50,noise:1280,heap:158240,stage:0,usb_rc:0,updating:0,
   heard:[{id:'YO0MOB-7',count:14,path:'',age:26,local:1,direct:26,repeated:188,online:-1,locality:"eligible",distance:3400,fixAge:180,lat:45.028,lon:25.018},

@@ -43,7 +43,7 @@ static int uac2_host_device_get_stream_info(int h,uac2_host_stream_info_t *info)
 static int uac2_host_device_get_sample_rate(int h,uint32_t *hz)
 {
     *hz=h==1 && fault==BAD_CLOCK?44100:48000;
-    if (h==1 && fault==LATE_ONLINE) incoming("YO0MOB-7>APRS,TCPIP*,qAC,TEST:>online",NULL);
+    if (h==1 && fault==LATE_ONLINE) INCOMING("YO0MOB-7>APRS,TCPIP*,qAC,TEST:>online");
     return ESP_OK;
 }
 static int uac2_aioc_check(int h) { assert(h==1); return fault==NO_HID?ESP_FAIL:ESP_OK; }
@@ -272,7 +272,7 @@ static void check_web(void)
     assert(!next_job(&job) && !stats.ptt && !keys);
     rf_meta_t m={.source="YO0MOB-7"};
     assert(observe_frame(&m,true));
-    incoming("YO0ABC>APRS,TCPIP*,qAC,TEST::YO0MOB-7 :Test{71",NULL);
+    INCOMING("YO0ABC>APRS,TCPIP*,qAC,TEST::YO0MOB-7 :Test{71");
     assert(used==1);
     stats.is=IS_WAIT;
     network_pause();
@@ -317,7 +317,7 @@ static void setup_mode(enum failure f,bool autonomous)
     assert(autonomous ? auto_start() : change_mode(TWO_WAY));
     rf_meta_t m={.source="YO0MOB-7"};
     assert(observe_frame(&m,true));
-    incoming("YO0ABC>APRS,TCPIP*,qAC,TEST::YO0MOB-7 :Hello{01",NULL);
+    INCOMING("YO0ABC>APRS,TCPIP*,qAC,TEST::YO0MOB-7 :Hello{01");
     vTaskDelay(1800);
     assert(stats.approved==1 && used==1);
 }

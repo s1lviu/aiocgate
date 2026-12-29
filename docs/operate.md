@@ -29,7 +29,9 @@ Start at moderate volume and allow eight seconds of steady background for calibr
 
 **Input peak** and **Input clipping** show the original USB audio. **Auto RX gain** shows the gain used at the **Decoder peak** each second. Brief clicks when squelch opens can register on the input meter. Only sustained overload triggers the warning. If it appears, lower the radio volume slightly. Software cannot recover audio already clipped by the AIOC. RX gain leaves the radio volume knob and TX level unchanged.
 
-A valid frame increments RX. For forwarding, look for **RF>IS · Sent** in the log. Duplicates, stale frames and prohibited paths are filtered. A successful socket write alone cannot confirm how another service displays a packet.
+A valid frame increments RX. For forwarding, look for **RF>IS · Sent** in the log. Two receptions of the same packet can produce two sends. APRS-IS handles duplicate detection. **Dropped RF → IS** includes offline, expired and failed sends. Prohibited paths appear under **Blocked RF → IS**. A successful socket write alone cannot confirm how another service displays a packet.
+
+Use a DNS pool such as `rotate.aprs2.net` on port `14580` in **Settings**. New installations use that pool first and `euro.aprs2.net` as a fallback. An upgrade preserves saved server settings. The board disconnects before switching servers and discards queued traffic on disconnect.
 
 ## Before enabling TX
 

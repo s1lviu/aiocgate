@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-options_t options={.host={"euro.aprs2.net","noam.aprs2.net"},.port={14580,14580},
+options_t options={.host={"rotate.aprs2.net","euro.aprs2.net"},.port={14580,14580},
                    .comment="ESP32-S3 AIOC"};
 
 bool config_ok(const config_t *c)

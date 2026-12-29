@@ -25,7 +25,7 @@ extern QueueHandle_t packets;
 enum { IS_OFF, IS_WAIT, IS_LOGIN, IS_UP, IS_REJECTED, IS_UNEXPECTED };
 typedef struct {
     atomic_uint rx, audio_seconds, usb_starts, audio_errors, peak, good, bad, blocked, rf_reason;
-    atomic_uint wifi, wifi_error, wifi_losses, sessions, is, sent, dropped, duplicates;
+    atomic_uint wifi, wifi_error, wifi_losses, sessions, is, sent, dropped;
     atomic_uint positions, reports;
     atomic_uint rms, clip_ppm, dcd, idle, tx, ptt, tx_err, approved, rejected, bench_ok;
     atomic_uint loud, quiet_peak, learned, rx_gain, decoder_peak, rx_unity;
@@ -54,7 +54,7 @@ extern tuning_t tuning;
 void init_location(void);
 void gateway_init(void);
 void receive_frame(const uint8_t *frame,unsigned len);
-void incoming(const char *line, void *ctx);
+void incoming(const char *line, size_t size, void *ctx);
 void cancel_tx(void);
 bool change_mode(mode_t_radio mode);
 bool web_start(unsigned ticket);

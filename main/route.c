@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 const char *const reasons[DECISIONS]={
     "eligible","invalid","type","forbidden","own","nonlocal","online","sender-rf",
@@ -20,11 +21,11 @@ void feed_lines(line_reader_t *r, const uint8_t *bytes, size_t n, line_fn handle
         if (c=='\n') {
             if (!r->discard && r->used>=2 && r->buf[r->used-1]=='\r') {
                 r->buf[r->used-1]=0;
-                if (r->buf[0]!='#') handle(r->buf,ctx);
+                if (r->buf[0]!='#') handle(r->buf,r->used-1,ctx);
             }
             r->used=0;
             r->discard=false;
-        } else if (r->used>=LINE_SIZE-2 || !c || (r->used && r->buf[r->used-1]=='\r'))
+        } else if (r->used>=LINE_SIZE-2 || (r->used && r->buf[r->used-1]=='\r'))
             r->discard=true;
         else if (!r->discard) r->buf[r->used++]=(char)c;
     }
@@ -60,9 +61,11 @@ bool parse_fix(const char *s, size_t n, double *lat, double *lon)
     if (off==8 && (digits(s+1,6)<0 || !(s[7]=='z'||s[7]=='h'||s[7]=='/'))) return false;
     s+=off;
     if (*s>='0' && *s<='9') {
-        return n>=off+19 && coord(s,2,lat) && coord(s+9,3,lon);
+        return n>=off+19 && s[8]>=33 && s[8]<=126 && s[18]>=33 && s[18]<=126 &&
+               coord(s,2,lat) && coord(s+9,3,lon);
     }
     if (*s!='/' && *s!='\\' && !(*s>='A'&&*s<='Z') && !(*s>='a'&&*s<='j')) return false;
+    if (s[9]<33 || s[9]>126) return false;
     unsigned a=0,b=0;
     for (unsigned i=1;i<=8;i++) {
         if (s[i]<33 || s[i]>123) return false;
@@ -202,15 +205,15 @@ unsigned local_count(const route_t *r,int64_t now)
 
 bool observe_rf(route_t *r,const rf_meta_t *m,bool accepted,int64_t now)
 {
-    if (!station_id(m->source)) return false;
+    if (!ax_address(m->source,strlen(m->source))) return false;
     station_t *s=record(r,m->source,now);
     s->count++;
     s->heard=now;
     strcpy(s->path,m->path);
     if (m->internet) s->internet=now;
-    if (!m->internet) s->rf=now;
-    if (m->third || m->internet) return false;
-    if (!accepted) return false;
+    // Only the outer AX.25 sender was heard over the air, never the encapsulated source.
+    if (!m->internet || m->third) s->rf=now;
+    if (m->third || m->internet || !accepted || !station_id(m->source)) return false;
     if (m->repeated) s->repeated=now;
     else s->direct=now;
     double a,b;
@@ -218,7 +221,7 @@ bool observe_rf(route_t *r,const rf_meta_t *m,bool accepted,int64_t now)
         s->lat=a;
         s->lon=b;
         s->fix=now;
-    } else if (m->info_len && strchr("!=/@\x60'",m->info[0])) s->fix=0;
+    } else if (m->info_len && m->info[0] && strchr("!=/@\x60'",m->info[0])) s->fix=0;
     else if (m->info_len>=7 && m->info[0]=='$' &&
              (!memcmp(m->info+3,"RMC,",4) || !memcmp(m->info+3,"GGA,",4))) s->fix=0;
     return !m->repeated && locality(r,s,now)==ACCEPT;
@@ -234,6 +237,7 @@ static int pending(const route_t *r,const char *sender,int64_t now)
 
 decision_t recheck(const route_t *r,const job_t *j,int64_t now)
 {
+    if (!j->info_len || j->info_len>INFO_MAX) return MALFORMED;
     if (!fresh(j->at,now,QUEUE_MS)) return OLD;
     if (j->kind!=MESSAGE && j->kind!=ASSOCIATED) {
         if (fresh(r->overflow,now,LOCAL_MS)) return HISTORY_FULL;
@@ -254,8 +258,10 @@ decision_t recheck(const route_t *r,const job_t *j,int64_t now)
         int64_t t=r->recent[i].at;
         minute+=fresh(t,now,60000);
         window+=fresh(t,now,300000);
-        if (fresh(t,now,j->kind==DIGI?30000:5000) && !strcmp(r->recent[i].info,j->info) &&
-            (j->kind!=DIGI || !strcmp(r->recent[i].from,j->from))) return REPEAT;
+        if (fresh(t,now,j->kind==DIGI?30000:5000) && r->recent[i].len==j->info_len &&
+            !memcmp(r->recent[i].info,j->info,j->info_len) &&
+            (j->kind!=DIGI || (!strcmp(r->recent[i].from,j->from) &&
+                               !strcmp(r->recent[i].to,j->to)))) return REPEAT;
     }
     return minute>=3 || window>=8 ? LIMIT : ACCEPT;
 }
@@ -264,8 +270,10 @@ void tx_started(route_t *r,const job_t *j,int64_t now)
 {
     unsigned i=r->next++%8;
     r->recent[i].at=now;
-    strcpy(r->recent[i].info,j->info);
+    r->recent[i].len=j->info_len;
+    memcpy(r->recent[i].info,j->info,j->info_len);
     strcpy(r->recent[i].from,j->from);
+    strcpy(r->recent[i].to,j->to);
     if (j->kind==CAPABILITY) r->query=now;
 }
 
@@ -286,30 +294,52 @@ decision_t query_job(route_t *r,const rf_meta_t *m,int64_t now,job_t *j)
     if (!m->query || m->repeated || m->internet || m->third || !station_id(m->source))
         return PROHIBITED;
     *j=(job_t){.at=now,.kind=CAPABILITY};
-    snprintf(j->info,sizeof j->info,"<IGATE,MSG_CNT=%u,LOC_CNT=%u",r->messages,local_count(r,now));
+    j->info_len=snprintf(j->info,sizeof j->info,"<IGATE,MSG_CNT=%u,LOC_CNT=%u",r->messages,local_count(r,now));
     return recheck(r,j,now);
 }
 
 static bool field(const char *p,size_t n,const char *key)
 {
     size_t k=strlen(key);
-    return n>=k && !memcmp(p,key,k) && (n==k || p[k]=='-' || p[k]=='*');
+    return n>=k && !strncasecmp(p,key,k) && (n==k || p[k]=='-' || p[k]=='*');
 }
 
-decision_t prepare_job(route_t *r,const char *line,const char *own,int64_t now,job_t *j)
+static bool prohibited(const char *p,size_t n)
 {
-    size_t size=strlen(line);
-    if (size>510 || !station_id(own)) return MALFORMED;
-    const char *colon=strchr(line,':'),*gt=strchr(line,'>');
-    if (!gt || !colon || gt>=colon || gt-line>9 || !colon[1]) return MALFORMED;
+    return field(p,n,"TCPXX") || field(p,n,"RFONLY") || field(p,n,"NOGATE") || field(p,n,"I");
+}
+
+// APRS-IS may use an alphanumeric SSID inside the third-party envelope.
+static bool is_source(const char *s)
+{
+    const char *chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    size_t base=strspn(s,chars);
+    if (base<3) return false;
+    if (!s[base]) return true;
+    if (s[base]!='-') return false;
+    const char *ssid=s+base+1;
+    size_t n=strspn(ssid,chars);
+    return n>=1 && n<=2 && !ssid[n] && strcmp(ssid,"0");
+}
+
+decision_t prepare_job(route_t *r,const char *line,size_t size,const char *own,int64_t now,job_t *j)
+{
+    if (size>510 || !station_id(own) || memchr(line,'\r',size) || memchr(line,'\n',size))
+        return MALFORMED;
+    const char *colon=memchr(line,':',size);
+    if (!colon || colon+1==line+size || memchr(line,0,colon-line)) return MALFORMED;
+    const char *gt=memchr(line,'>',colon-line);
+    if (!gt || gt-line>9) return MALFORMED;
     *j=(job_t){.at=now};
     memcpy(j->from,line,gt-line);
-    if (!station_id(j->from)) return MALFORMED;
+    if (!is_source(j->from)) return MALFORMED;
     if (!strcmp(j->from,own)) return SELF;
     const char *dest=gt+1,*p=memchr(dest,',',colon-dest);
     if (!p || !ax_address(dest,p-dest)) return MALFORMED;
     int destlen=(int)(p-dest);
-    bool direct=false,blocked=false,q=false;
+    bool direct=false,q=false;
+    bool blocked=prohibited(line,gt-line) || prohibited(dest,destlen) ||
+                 field(line,gt-line,"TCPIP") || field(dest,destlen,"TCPIP");
     while (p<colon) {
         const char *start=++p;
         while (p<colon && *p!=',') {
@@ -319,52 +349,49 @@ decision_t prepare_job(route_t *r,const char *line,const char *own,int64_t now,j
         }
         size_t n=p-start;
         if (!n || n>16) return MALFORMED;
-        if (field(start,n,"TCPXX") || field(start,n,"RFONLY") || field(start,n,"NOGATE"))
-            blocked=true;
+        if (prohibited(start,n)) blocked=true;
         if (field(start,n,"TCPIP") || field(start,n,"TCPXX")) direct=true;
         if (*start=='q') {
-            if (q || n!=3 || start[1]!='A' || !strchr("CRrOoSU",start[2]) || p==colon)
-                return PROHIBITED;
+            if (q || n!=3 || start[1]!='A' || p==colon) return PROHIBITED;
+            if (!strchr("CRrOoSU",start[2])) blocked=true;
             if (start[2]=='C' || start[2]=='U') direct=true;
             q=true;
         }
         if (start[n-1]=='*') n--;
         if (!n || memchr(start,'*',n)) return MALFORMED;
-        if (n==strlen(own) && !memcmp(start,own,n)) blocked=true;
+        if (n==strlen(own) && !strncasecmp(start,own,n)) blocked=true;
     }
     if (direct) record(r,j->from,now)->internet=now;
     if (blocked || !q) return PROHIBITED;
     const char *data=colon+1;
-    size_t n=strlen(data);
-    // Mic-E bytes 1..6 have their own numeric ranges, including non-printable values.
-    for (size_t i=0;i<n;i++) {
-        if (*data=='\x60' && i>=1 && i<=6) continue;
-        if ((unsigned char)data[i]<32 || data[i]==127) return MALFORMED;
-    }
+    size_t n=size-(size_t)(data-line);
     if (*data==':') {
-        if (n<12 || data[10]!=':') return MALFORMED;
+        if (n<12 || data[10]!=':' || memchr(data+1,0,9)) return MALFORMED;
         memcpy(j->to,data+1,9);
         for (int i=8;i>=0 && j->to[i]==' ';i--) j->to[i]=0;
         if (!station_id(j->to) || !strncmp(j->to,"BLN",3) || !strncmp(j->to,"NWS",3) ||
             !strcmp(j->to,j->from)) return PROHIBITED;
-        const char *body=data+11;
-        if (n>11+74 || !strncmp(body,"PARM.",5) || !strncmp(body,"UNIT.",5) ||
-            !strncmp(body,"EQNS.",5) || !strncmp(body,"BITS.",5)) return UNSUPPORTED;
+        if (n>11+74 || (n>=16 && (!memcmp(data+11,"PARM.",5) || !memcmp(data+11,"UNIT.",5) ||
+            !memcmp(data+11,"EQNS.",5) || !memcmp(data+11,"BITS.",5)))) return UNSUPPORTED;
         if (!strcmp(j->to,own)) {
+            if (memchr(data,0,n)) return MALFORMED;
             j->kind=PERSONAL;
-            strcpy(j->info,data);
+            memcpy(j->info,data,n);
+            j->info_len=n;
             return ACCEPT;
         }
         j->kind=MESSAGE;
     } else {
         double a,b;
-        if (*data=='\'' || !position_fix(dest,destlen,data,n,&a,&b)) return UNSUPPORTED;
+        if (!position_fix(dest,destlen,data,n,&a,&b)) return UNSUPPORTED;
         int i=pending(r,j->from,now);
         if (i<0) return NO_POSITION;
         j->kind=ASSOCIATED;
         strcpy(j->to,r->pending[i].to);
     }
-    int len=snprintf(j->info,sizeof j->info,"}%s>%.*s,TCPIP,%s*:%s",j->from,destlen,dest,own,data);
-    if (len<=0 || len>INFO_MAX) return MALFORMED;
+    int prefix=snprintf(j->info,sizeof j->info,"}%s>%.*s,TCPIP,%s*:",j->from,destlen,dest,own);
+    if (prefix<=0 || prefix+n>INFO_MAX) return MALFORMED;
+    memcpy(j->info+prefix,data,n);
+    j->info_len=prefix+n;
     return recheck(r,j,now);
 }

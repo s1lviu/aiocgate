@@ -65,14 +65,14 @@ void pack_address(uint8_t *a, const char *s, bool last)
 bool afsk_encode(const char *source, const char *info, unsigned level, unsigned lead_ms,
                  unsigned tail_ms, pcm_sink write, void *ctx)
 {
-    return afsk_via(source,info,NULL,0,level,lead_ms,tail_ms,write,ctx);
+    return afsk_via(source,info,strlen(info),NULL,0,level,lead_ms,tail_ms,write,ctx);
 }
 
-bool afsk_via(const char *source,const char *info,const uint8_t *addresses,unsigned addr_len,
+bool afsk_via(const char *source,const char *info,size_t n,const uint8_t *addresses,unsigned addr_len,
               unsigned level,unsigned lead_ms,unsigned tail_ms,pcm_sink write,void *ctx)
 {
-    size_t n=strlen(info);
-    if (!station_id(source) || !n || n>INFO_MAX || strpbrk(info,"\r\n") || !write ||
+    if (!station_id(source) || !n || n>INFO_MAX || !write ||
+        (!addr_len && (memchr(info,'\r',n) || memchr(info,'\n',n))) ||
         !levels_ok(level,lead_ms,tail_ms)) return false;
     uint8_t frame[74+INFO_MAX];
     if (addr_len) {

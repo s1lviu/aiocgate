@@ -6,17 +6,18 @@
 #include <math.h>
 
 static unsigned lines;
-static void check_line(const char *s,void *ctx)
+static void check_line(const char *s,size_t size,void *ctx)
 {
     size_t *len=ctx;
-    assert(strlen(s)==*len);
+    assert(size==*len);
+    if (lines==2) assert(!memcmp(s,"b\0d",3));
     lines++;
 }
 
 static route_t state;
 static const char own[]="YO0GW-10";
 #define MSG "YO0AA>APRS,TCPIP*,qAC,TEST::YO0XYZ-7 :Hello{01"
-#define PREP(x) prepare_job(&state,x,own,t,&j)
+#define PREP(x) prepare_job(&state,x,sizeof(x)-1,own,t,&j)
 #define RMC "$GPRMC,101530,A,4501.6500,N,02530.00,E,0.0,0.0,011123,,,A*71"
 #define GGA "$GPGGA,101530,4501.65,S,02530.00,W,1,09,1.5,123.0,M,10,M,,*5E"
 #define MICE "\x60" "5:\x1c\x1c\x1c\x1c>/"
@@ -69,19 +70,19 @@ int main(void)
     const uint8_t input[]="# hi\r\nabc\r\ndef\r\nb\0d\r\nabc\rjunk\r\nabc\n";
     size_t n=3;
     for (size_t i=0;i<sizeof(input)-1;i++) feed_lines(&rx,input+i,1,check_line,&n);
-    assert(lines==2);
+    assert(lines==3);
     uint8_t huge[1200];
     memset(huge,'x',sizeof huge);
     memcpy(huge+688,"\r\n",2);
     memcpy(huge+1198,"\r\n",2);
     n=508;
     feed_lines(&rx,huge,sizeof huge,check_line,&n);
-    assert(lines==3);
+    assert(lines==4);
     memset(huge,'a',510);
     memcpy(huge+510,"\r\n",2);
     n=510;
     feed_lines(&rx,huge,512,check_line,&n);
-    assert(lines==4);
+    assert(lines==5);
     rf_meta_t m={.source="YO0XYZ-7",.path="WIDE1-1",.repeated=true,
                  .info=(const uint8_t *)"!4500.00N/02500.00E>",.info_len=20};
     assert(PREP(MSG)==NONLOCAL);
@@ -112,6 +113,19 @@ int main(void)
     assert(PREP("YO0AA>APRS,TCPXX*,qAX,X::YO0XYZ-7 :Hello")==PROHIBITED);
     assert(PREP("YO0AA>APRS,NOGATE,qAR,X::YO0XYZ-7 :Hello")==PROHIBITED);
     assert(PREP("YO0AA>APRS,RFONLY,qAR,X::YO0XYZ-7 :Hello")==PROHIBITED);
+    assert(PREP("YO0AA>APRS,nogate*,qAR,X::YO0XYZ-7 :Hello")==PROHIBITED);
+    assert(PREP("YO0AA>APRS,RFONLY-1*,qAR,X::YO0XYZ-7 :Hello")==PROHIBITED);
+    assert(PREP("YO0AA>APRS,TCPXX*,qAR,X::YO0XYZ-7 :Hello")==PROHIBITED);
+    assert(PREP("YO0AA>APRS,I,qAR,X::YO0XYZ-7 :Hello")==PROHIBITED);
+    assert(PREP("YO0AA>NOGATE,qAR,X::YO0XYZ-7 :Hello")==PROHIBITED);
+    assert(PREP("TCPXX>APRS,qAR,X::YO0XYZ-7 :Hello")==PROHIBITED);
+    assert(PREP("YO0AA-AAA>APRS,qAR,X::YO0XYZ-7 :Hello")==MALFORMED);
+    assert(PREP("YO0AA>APRS,qAR,X:}YO0BB>APRS::YO0XYZ-7 :Hello")==UNSUPPORTED);
+    assert(PREP("YO0AA>APRS,\0NOGATE,qAR,X::YO0XYZ-7 :Hello")==MALFORMED);
+    assert(PREP("YO0AA>APRS,qAR,TEST::YO0XYZ-7\0:Hello")==MALFORMED);
+    assert(PREP("YO0AA>APRS,qAR,TEST::YO0GW-10 :ack17\0more")==MALFORMED);
+    assert(PREP("YO0AA-IS>APRS,TCPIP*,qAC,X::YO0XYZ-7 :Hello")==ACCEPT);
+    assert(!strcmp(j.info,"}YO0AA-IS>APRS,TCPIP,YO0GW-10*::YO0XYZ-7 :Hello"));
     assert(PREP("YO0AA>APRS,qAR,YO0GW-10::YO0XYZ-7 :Hello")==PROHIBITED);
     assert(PREP("YO0GW-10>APRS,TCPIP*,qAC,X::YO0XYZ-7 :Hello")==SELF);
     assert(PREP("YO0AA>APRS,TCPIP*,qAC,X::BLN1     :Hello")==PROHIBITED);
@@ -131,6 +145,8 @@ int main(void)
     tx_delivered(&state,&j,t);
     t+=5;
     assert(PREP(MSG)==REPEAT);
+    assert(PREP("YO0AA>APRS,TCPIP*,qAC,X:!4500.00N\0" "02500.00E>")==UNSUPPORTED);
+    assert(PREP("YO0AA>APRS,TCPIP*,qAC,X:!4500.00N/02500.00E\0")==UNSUPPORTED);
     assert(PREP("YO0AA>APRS,TCPIP*,qAC,X:!4500.00N/02500.00E>")==ACCEPT);
     tx_started(&state,&j,t);
     tx_delivered(&state,&j,t);
@@ -168,9 +184,12 @@ int main(void)
     t+=120000;
     assert(PREP("YO0AA>450Q65-2,TCPIP*,qAC,X:" MICE)==ACCEPT);
     assert(!strcmp(j.info,"}YO0AA>450Q65-2,TCPIP,YO0GW-10*:" MICE));
-    assert(PREP("YO0AA>450Q65,TCPIP*,qAC,X:" MICE "\x01")==MALFORMED);
-    assert(PREP("YO0AA>450Q65,TCPIP*,qAC,X:'5:3333>/")==UNSUPPORTED);
-    assert(PREP("YO0AA>450Q65,TCPIP*,qAC,X:\x60" "5:\r333>/")==UNSUPPORTED);
+    const char expected[]="}YO0AA>450Q65-2,TCPIP,YO0GW-10*:" MICE "\0\xff  ";
+    assert(PREP("YO0AA>450Q65-2,TCPIP*,qAC,X:" MICE "\0\xff  ")==ACCEPT);
+    assert(j.info_len==sizeof expected-1 && !memcmp(j.info,expected,j.info_len));
+    assert(PREP("YO0AA>450Q65,TCPIP*,qAC,X:" MICE "\x01")==ACCEPT);
+    assert(PREP("YO0AA>450Q65,TCPIP*,qAC,X:'5:3333>/")==ACCEPT);
+    assert(PREP("YO0AA>450Q65,TCPIP*,qAC,X:\x60" "5:\r333>/")==MALFORMED);
     assert(PREP("YO0AA>450Q6Z,TCPIP*,qAC,X:" MICE)==UNSUPPORTED);
     assert(PREP("YO0AA>APRS,TCPIP*,qAC,X:" RMC)==ACCEPT);
     assert(PREP("YO0AA>APRS,TCPIP*,qAC,X:" GGA)==ACCEPT);
@@ -178,6 +197,21 @@ int main(void)
     tx_delivered(&state,&j,t);
     assert(PREP("YO0XYZ-7>APRS,qAC,X:>online")==UNSUPPORTED);
     assert(PREP(MSG)==ON_INTERNET);
+    memset(&state,0,sizeof state);
+    assert(observe_rf(&state,&m,true,t));
+    assert(PREP(MSG)==ACCEPT);
+    job_t queued=j;
+    assert(PREP("YO0XYZ-7>APRS,TCPXX*,qAX,X:>online")==PROHIBITED);
+    assert(recheck(&state,&queued,t+1)==ON_INTERNET);
+    memset(&state,0,sizeof state);
+    assert(observe_rf(&state,&m,true,t));
+    rf_meta_t service={.source="WXBOT"};
+    assert(!observe_rf(&state,&service,true,t));
+    assert(PREP("WXBOT>APRS,TCPIP*,qAC,X::YO0XYZ-7 :Forecast")==HEARD_SENDER);
+    rf_meta_t gate={.source="YO0GW-1",.third=true,.internet=true};
+    assert(!observe_rf(&state,&gate,false,t));
+    assert(PREP("YO0GW-1>APRS,TCPIP*,qAC,X::YO0XYZ-7 :Hello")==HEARD_SENDER);
+    assert(PREP(MSG)==ACCEPT);
     memset(&state,0,sizeof state);
     assert(observe_rf(&state,&m,true,t));
     for (unsigned i=0;i<8;i++) {

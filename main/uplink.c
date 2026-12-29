@@ -80,17 +80,14 @@ static void session(int fd)
         if (!station_tick(fd)) break;
         packet_t packet;
         if (!xQueueReceive(packets,&packet,pdMS_TO_TICKS(50))) continue;
-        if (!stats.wifi || stats.is!=IS_UP || now_ms()-packet.when>5000) {
+        if (!stats.wifi || stats.is!=IS_UP || packet.session!=stats.sessions || now_ms()-packet.when>5000) {
             stats.dropped++;
-            log_packet("RF>IS","expired",packet.line);
-        } else if (duplicate(&packet)) {
-            stats.duplicates++;
-            log_packet("RF>IS","duplicate",packet.line);
-        } else if (!send_text(fd,packet.line)) {
+            log_bytes("RF>IS","expired",packet.line,packet.len);
+        } else if (!send_bytes(fd,packet.line,packet.len)) {
             stats.dropped++;
-            log_packet("RF>IS","failed",packet.line);
+            log_bytes("RF>IS","failed",packet.line,packet.len);
             break;
-        } else { stats.sent++; log_packet("RF>IS","sent",packet.line); }
+        } else { stats.sent++; log_bytes("RF>IS","sent",packet.line,packet.len); }
     }
 }
 

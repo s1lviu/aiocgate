@@ -113,7 +113,7 @@ static esp_err_t json_status(httpd_req_t *req)
       "\"audioSec\":%u,\"usbStarts\":%u,\"wifiLosses\":%u,\"sessions\":%u,"
       "\"peak\":%u,\"rms\":%u,\"clip\":%u,\"dcd\":%u,\"idle\":%u,\"errors\":%u,"
       "\"rxGain\":%u,\"decoderPeak\":%u,\"rxUnity\":%u,"
-      "\"rx\":%u,\"bad\":%u,\"sent\":%u,\"blocked\":%u,\"duplicates\":%u,\"lost\":%u,"
+      "\"rx\":%u,\"bad\":%u,\"sent\":%u,\"blocked\":%u,\"duplicates\":0,\"lost\":%u,"
       "\"tx\":%u,\"mode\":%u,\"ptt\":%u,\"hid\":%u,\"txerr\":%u,\"decision\":\"%s\",\"rfReason\":\"%s\","
       "\"eligible\":%u,\"refused\":%u,\"chip\":%d,\"rssi\":%d,\"beacons\":%u,\"reports\":%u,"
       "\"telemetry\":%u,\"tlmOn\":%u,\"ota\":%u,\"level\":%u,\"lead\":%u,\"tail\":%u,"
@@ -127,7 +127,7 @@ static esp_err_t json_status(httpd_req_t *req)
       stats.audio_seconds,stats.usb_starts,stats.wifi_losses,stats.sessions,
       stats.peak,stats.rms,stats.clip_ppm,stats.dcd,stats.idle,stats.audio_errors,
       stats.rx_gain,stats.decoder_peak,stats.rx_unity,stats.good,
-      stats.bad,stats.sent,stats.blocked,stats.duplicates,stats.dropped,stats.tx,stats.tx_active,
+      stats.bad,stats.sent,stats.blocked,stats.dropped,stats.tx,stats.tx_active,
       stats.ptt,stats.hid,stats.tx_err,reasons[stats.last_reason],rf_reasons[stats.rf_reason],stats.approved,stats.rejected,
       stats.chip,stats.rssi,stats.positions,stats.reports,stats.telemetry,(unsigned)stats.publish_telemetry,
       (unsigned)firmware_ota(),tuning.amplitude,tuning.lead_ms,tuning.tail_ms,
@@ -158,9 +158,9 @@ static esp_err_t json_status(httpd_req_t *req)
 }
 
 // Leave control and non-ASCII bytes visible in TNC2, without breaking the JSON stream.
-static void quote_bytes(char *out,const char *s)
+static void quote_bytes(char *out,const char *s,size_t n)
 {
-    while (*s) {
+    while (n--) {
         uint8_t c=*s++;
         if (c<32 || c>126) {
             snprintf(out,6,"\\\\x%02X",c);
@@ -177,8 +177,8 @@ static esp_err_t json_profile(httpd_req_t *req)
 {
     char data[1024],model[5*sizeof options.model],comment[5*sizeof options.comment];
     const char *lat=strchr(options.spec,' ');
-    quote_bytes(model,options.model);
-    quote_bytes(comment,options.comment);
+    quote_bytes(model,options.model,strlen(options.model));
+    quote_bytes(comment,options.comment,strlen(options.comment));
     int n=snprintf(data,sizeof data,
       "{\"call\":\"%s\",\"lat\":\"%.8s\",\"lon\":\"%.9s\",\"model\":\"%s\",\"comment\":\"%s\","
       "\"host0\":\"%s\",\"port0\":%u,\"host1\":\"%s\",\"port1\":%u,"
@@ -200,7 +200,7 @@ static esp_err_t json_activity(httpd_req_t *req)
         if (!read_log(i,&e)) break;
         int n=snprintf(buf,sizeof buf,"%s{\"age\":%lld,\"path\":\"%s\",\"reason\":\"%s\",\"line\":\"",
                    i?",":"",(now-e.at)/1000LL,e.path,e.reason);
-        quote_bytes(buf+n,e.line);
+        quote_bytes(buf+n,e.line,e.len);
         strcat(buf,"\"}");
         if (httpd_resp_sendstr_chunk(req,buf)!=ESP_OK) return ESP_FAIL;
     }
@@ -210,7 +210,7 @@ static esp_err_t json_activity(httpd_req_t *req)
         mail_t m;
         if (!read_message(i,&m)) continue;
         char text[5*sizeof m.text];
-        quote_bytes(text,m.text);
+        quote_bytes(text,m.text,strlen(m.text));
         snprintf(buf,sizeof buf,"%s{\"age\":%lld,\"peer\":\"%s\",\"rf\":%u,\"state\":%u,"
                  "\"ticket\":%u,\"attempts\":%u,\"id\":\"%s\",\"text\":\"%s\"}",
                  comma?",":"",(now-m.at)/1000LL,m.peer,m.rf,m.state,m.ticket,

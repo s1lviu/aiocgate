@@ -12,6 +12,7 @@ typedef struct {
 typedef enum { MESSAGE, ASSOCIATED, CAPABILITY, RF_TEST, PERSONAL, DIGI, KISS_DATA, RF_POSITION } tx_kind;
 typedef struct {
     char info[INFO_MAX+1], from[10], to[10];
+    size_t info_len;
     int64_t at;
     tx_kind kind;
     unsigned epoch, ticket;
@@ -25,7 +26,7 @@ extern const char *const reasons[DECISIONS];
 typedef struct {
     station_t stations[HEARD_MAX];
     struct { char from[10], to[10]; int64_t after; } pending[8];
-    struct { int64_t at; char info[INFO_MAX+1], from[10]; } recent[8];
+    struct { int64_t at; size_t len; char info[INFO_MAX], from[10], to[10]; } recent[8];
     unsigned next, npos, messages;
     int64_t query, overflow;
 } route_t;
@@ -34,11 +35,11 @@ int distance_m(double lat, double lon, double n, double e);
 decision_t locality(const route_t *r, const station_t *s, int64_t now);
 bool observe_rf(route_t *r, const rf_meta_t *meta, bool accepted, int64_t now);
 unsigned local_count(const route_t *r, int64_t now);
-decision_t prepare_job(route_t *r, const char *line, const char *own, int64_t now, job_t *job);
+decision_t prepare_job(route_t *r, const char *line, size_t size, const char *own, int64_t now, job_t *job);
 decision_t query_job(route_t *r, const rf_meta_t *meta, int64_t now, job_t *job);
 decision_t recheck(const route_t *r, const job_t *job, int64_t now);
 void tx_started(route_t *r, const job_t *job, int64_t now);
 void tx_delivered(route_t *r, const job_t *job, int64_t now);
 typedef struct { char buf[LINE_SIZE]; unsigned used; bool discard; } line_reader_t;
-typedef void (*line_fn)(const char *line, void *ctx);
+typedef void (*line_fn)(const char *line, size_t size, void *ctx);
 void feed_lines(line_reader_t *r, const uint8_t *bytes, size_t n, line_fn handle, void *ctx);

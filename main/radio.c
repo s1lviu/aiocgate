@@ -75,8 +75,8 @@ static bool key_and_play(playback_t *s,const job_t *job)
     bool ok=checked(7,uac2_aioc_ptt(s->tx,true));
     if (ok) {
         vTaskDelay(pdMS_TO_TICKS(20));
-        ok=allowed(s) && afsk_via(config.call,job->info,job->addresses,job->addr_len,tuning.amplitude,tuning.lead_ms,
-                                     tuning.tail_ms,write_pcm,s) && drain(s);
+        ok=allowed(s) && afsk_via(config.call,job->info,job->info_len,job->addresses,job->addr_len,
+                                  tuning.amplitude,tuning.lead_ms,tuning.tail_ms,write_pcm,s) && drain(s);
     }
     // Even a failed SET_REPORT can have reached the device before EP0 timed out.
     for (unsigned i=0;i<3;i++) {

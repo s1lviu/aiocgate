@@ -45,10 +45,11 @@ void kiss_feed(kiss_reader_t *r,const uint8_t *p,unsigned n,void (*receive)(cons
 
 static void copy_frame(const uint8_t *f,const rf_meta_t *m,job_t *j,tx_kind kind)
 {
-    *j=(job_t){.kind=kind,.addr_len=(uint8_t)(m->info-f-2)};
+    *j=(job_t){.kind=kind,.addr_len=(uint8_t)(m->info-f-2),.info_len=m->raw_len};
     strcpy(j->from,m->source);
+    strcpy(j->to,m->dest);
     memcpy(j->addresses,f,j->addr_len);
-    memcpy(j->info,m->info,m->info_len);
+    memcpy(j->info,m->info,j->info_len);
 }
 
 bool kiss_job(const uint8_t *f,unsigned n,const char *own,job_t *j)
@@ -60,9 +61,8 @@ bool kiss_job(const uint8_t *f,unsigned n,const char *own,job_t *j)
     frame[n]=crc;
     frame[n+1]=crc>>8;
     rf_meta_t m;
-    char line[LINE_SIZE];
-    if (inspect_packet(frame,n+2,own,line,&m)!=ELIGIBLE || m.third || m.repeated ||
-        m.info+m.info_len!=frame+n || strcmp(m.source,own)) return false;
+    if (inspect_packet(frame,n+2,own,NULL,&m)!=ELIGIBLE || m.third || m.repeated ||
+        m.raw_len!=m.info_len || strcmp(m.source,own)) return false;
     copy_frame(frame,&m,j,KISS_DATA);
     return true;
 }

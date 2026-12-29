@@ -36,8 +36,10 @@ static int connect_is(unsigned index)
         fd=socket(a->ai_family,a->ai_socktype,0);
         if (fd<0) continue;
         struct timeval timeout={.tv_sec=8};
+        int yes=1;
         if (!setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&timeout,sizeof timeout) &&
             !setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof timeout) &&
+            !setsockopt(fd,IPPROTO_TCP,TCP_NODELAY,&yes,sizeof yes) &&
             !connect(fd,a->ai_addr,a->ai_addrlen)) break;
         close(fd);
         fd=-1;

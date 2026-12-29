@@ -21,13 +21,19 @@ void station_init(void)
 
 void log_packet(const char *path,const char *reason,const char *line)
 {
+    log_bytes(path,reason,line,strlen(line));
+}
+
+void log_bytes(const char *path,const char *reason,const char *line,size_t n)
+{
     xSemaphoreTake(activity,portMAX_DELAY);
     log_entry_t *e=&journal[cursor++%LOG_SIZE];
     e->at=tick_ms();
     e->path=path;
     e->reason=reason;
-    size_t n=strcspn(line,"\r\n");
+    if (n>=2 && !memcmp(line+n-2,"\r\n",2)) n-=2;
     if (n>=sizeof e->line) n=sizeof e->line-1;
+    e->len=n;
     memcpy(e->line,line,n);
     e->line[n]=0;
     unsigned slot=e->at/BUCKET_MS;
@@ -238,7 +244,8 @@ bool station_tick(int fd)
             job_t job={.kind=RF_POSITION};
             char *p=strchr(report,':')+1;
             p[strcspn(p,"\r\n")]=0;
-            strcpy(job.info,p);
+            job.info_len=strlen(p);
+            memcpy(job.info,p,job.info_len+1);
             queue_local(&job);
         }
     }
@@ -252,6 +259,7 @@ bool station_tick(int fd)
         snprintf(job.info,sizeof job.info,":%-9s:%s{%s",m.peer,m.text,m.id);
         if (!pending_message(m.ticket,false)) return true;
     }
+    job.info_len=strlen(job.info);
     if (m.rf) {
         if (m.epoch==stats.tx_epoch) queue_local(&job);
         return true;

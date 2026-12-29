@@ -56,6 +56,7 @@ static int xQueueReceive(int q,void *out,int t)
 }
 #include "station.c"
 #include "gateway.c"
+#define INCOMING(text) incoming(text,sizeof(text)-1,NULL)
 #ifndef TEST_PROFILE
 options_t options;
 #endif

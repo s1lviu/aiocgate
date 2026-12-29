@@ -293,7 +293,7 @@ const reasons={sent:'Sent',valid:'Valid',duplicate:'Duplicate',inbox:'Addressed 
   'queue-full':'Queue full',offline:'Offline',expired:'Expired',channel:'Channel busy',rate:'Rate limit',
   'tx-off':'TX unavailable',invalid:'Invalid',type:'Unsupported type',forbidden:'Blocked',online:'Recipient online',
   'sender-rf':'Sender heard on RF',nonlocal:'Outside local area',unrelated:'Unrelated',failed:'Failed',
-  'history-full':'History full',path:'Blocked path',control:'Control bytes',length:'Length',empty:'Empty',query:'Query'};
+  'history-full':'History full',path:'Blocked path',length:'Length',empty:'Empty',query:'Query'};
 const tabs=[...document.querySelectorAll('nav a')],mobile=matchMedia('(max-width:930px)');
 let page='overview',activity,stale=true;
 function drawer(open){
@@ -743,7 +743,7 @@ function render(s){
   pairs('diag',[['TX on restart',s.txSaveError?'Unconfirmed':s.txSaved?'After calibration':'Off'],
     ['Valid RX / forwarded / TX',s.rx+' / '+s.sent+' / '+s.tx],['USB errors',s.errors],
     ['IS → RF decision',reasons[s.decision]||s.decision],['Eligible / rejected',s.eligible+' / '+s.refused],
-    ['Bad FCS',s.bad],['Blocked RF → IS',s.blocked],['Last RF → IS block',reasons[s.rfReason]||s.rfReason],['Duplicates / lost',s.duplicates+' / '+s.lost],
+    ['Bad FCS',s.bad],['Blocked RF → IS',s.blocked],['Last RF → IS block',reasons[s.rfReason]||s.rfReason],['Dropped RF → IS',s.lost],
     ['Audio uptime',age(s.audioSec)],['USB stream starts',s.usbStarts],['Wi-Fi drops',s.wifiLosses],['Verified APRS-IS sessions',s.sessions],
     ['OTA updates',s.updating?'Verifying':s.ota?'Available':'Unavailable'],
     ['Digipeater',['Off','WIDE1-1','Own callsign','WIDE1-1 and callsign'][profile?.digi]||'—'],

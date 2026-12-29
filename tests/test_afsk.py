@@ -48,8 +48,9 @@ main = r"""
 #include "afsk.h"
 static unsigned good,bad;
 static void on_frame(const uint8_t *frame,unsigned len) {
-    char line[LINE_SIZE];
-    result_t r=format_packet(frame,len,"YO0XYZ-10",line);
+    packet_t packet;
+    const char *line=packet.line;
+    result_t r=inspect_packet(frame,len,"YO0XYZ-10",&packet,NULL);
     if (r==ELIGIBLE) {
         good++;
         assert(!strncmp(line,"N0CALL>APRS,WIDE1-1,qAO,YO0XYZ-10:>test~~~",
@@ -80,11 +81,12 @@ with TemporaryDirectory(dir=root) as tmp:
     refused += b"".join(signal(body=d) for d in (
         b"?APRS?", b"}AB1C>APRS,TCPIP*:>bad", b"}AB1C>APRS,NOGATE:>bad",
         b"}AB1C>APRS:}CD2EF>APRS,TCPXX:>bad",b"}AB1C>APRS,qAR,AB1C:>bad",
-        b"}bad",b"x\r\ny",b"x\r\ny\r\n",b"x\x00y\r",b"\r\n",b"?IGATE?\r\n", b"x\0y", b">"+b"a"*256))
+        b"}bad",b"\r\n",b"?IGATE?\r\n",b">"+b"a"*256))
     refused += signal(ctl=0x13) + signal(pid=0x01)
     third=signal(body=b"}N0CALL>APRS,WIDE1-1:>test~~~")
-    tails = b"".join(signal(extra=end) for end in (b"\r",b"\n",b"\r\n",b"\r\r\n"))
-    for data, expected in [(tails,b"4 0"),(stream, b"40 0"), (signal(bad=True), b"0 1"),
+    tails = b"".join(signal(extra=end) for end in (b"\r",b"\n",b"\r\n",b"\r\r\n",
+                     b"\rjunk", b"\njunk", b"\r\nN0CALL>APRS:injected"))
+    for data, expected in [(tails,b"7 0"),(stream, b"40 0"), (signal(bad=True), b"0 1"),
                            (signal(extra=b"~"*248), b"1 0"), (bytes(96000), b"0 0"),
                            (refused, b"0 0"), (third, b"1 0")]:
         actual = check_output([exe], input=data)

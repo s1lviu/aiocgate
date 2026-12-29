@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (Path(tmp)/"web_features.h").write_text(admin[admin.index("static void quote_bytes("):admin.index("static bool receive_body(")])
     (Path(tmp)/"profile_trial.h").write_text(config[config.index("static bool write_profile("):config.index("static bool save_config(")])
     network=(root/"main/network.c").read_text()
+    (Path(tmp)/"resolve.h").write_text(network[network.index("static int connect_is("):network.index("static temperature_sensor_handle_t")])
     (Path(tmp)/"servers.h").write_text(network[network.index("static int try_servers("):network.index("static void network(")])
     kiss=(root/"main/kiss_tcp.c").read_text()
     (Path(tmp)/"kiss_client.h").write_text(kiss[kiss.index("static void from_client("):kiss.index("static bool local_client(")]+kiss[kiss.index("static void serve_client("):kiss.index("static void kiss_task(")])

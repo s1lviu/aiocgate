@@ -149,7 +149,7 @@ bool queue_rf_test(void)
         idle_channel() && now/1000>=stats.rf_next) {
         unsigned id=esp_random() | 1u;
         job_t j={.at=now,.kind=RF_TEST,.epoch=stats.tx_epoch};
-        snprintf(j.info,sizeof j.info,">AIOCgate RF test %08X",id);
+        j.info_len=snprintf(j.info,sizeof j.info,">AIOCgate RF test %08X",id);
         if (recheck(&db,&j,now)==ACCEPT && xQueueSend(jobs,&j,0)) {
             stats.rf_next=(unsigned)(now/1000)+301;
             stats.rf_sent=0;
@@ -164,12 +164,15 @@ bool queue_rf_test(void)
 static void log_job(const job_t *j,const char *path,const char *reason)
 {
     char line[LINE_SIZE];
+    int n;
     if (j->addr_len) {
         char header[112];
         if (!ax_header(j->addresses,j->addr_len,header)) return;
-        snprintf(line,sizeof line,"%s:%s",header,j->info);
-    } else snprintf(line,sizeof line,"%s>APZAIG:%s",config.call,j->info);
-    log_packet(path,reason,line);
+        n=snprintf(line,sizeof line,"%s:",header);
+    } else n=snprintf(line,sizeof line,"%s>APZAIG:",config.call);
+    if (n<0 || j->info_len>INFO_MAX) return;
+    memcpy(line+n,j->info,j->info_len);
+    log_bytes(path,reason,line,n+j->info_len);
 }
 
 bool queue_local(job_t *j)
@@ -211,50 +214,54 @@ static bool observe_frame(const rf_meta_t *m,bool accepted)
 
 void receive_frame(const uint8_t *f, unsigned len)
 {
-    packet_t packet={.when=now_ms()};
+    packet_t packet={.when=now_ms(),.session=stats.sessions};
+    bool online=stats.is==IS_UP && stats.wifi;
     rf_meta_t meta;
-    result_t result=inspect_packet(f,len,config.call[0] ? config.call : "N0CALL",packet.line,&meta);
+    result_t result=inspect_packet(f,len,config.call[0] ? config.call : "N0CALL",&packet,&meta);
     if (result==NOT_UI) return;
     if (result==BAD_FCS) { stats.bad++; signal_busy(500); return; }
     stats.good++;
     signal_busy(500);
     if (options.kiss) kiss_forward(f,len-2);
     char raw[LINE_SIZE];
-    snprintf(raw,sizeof raw,"%s>%s%s%s:%.*s",meta.source,meta.dest,*meta.path?",":"",
-             meta.path,(int)meta.info_len,meta.info);
+    int prefix=snprintf(raw,sizeof raw,"%s>%s%s%s:",meta.source,meta.dest,*meta.path?",":"",meta.path);
+    if (prefix<0 || prefix+meta.raw_len>=sizeof raw) return;
+    memcpy(raw+prefix,meta.info,meta.raw_len);
     const char *why= !strcmp(meta.source,config.call) ? "own" :
         result==BLOCKED ? rf_reasons[meta.reason] : "valid";
-    log_packet("RX",why,raw);
+    log_bytes("RX",why,raw,prefix+meta.raw_len);
     bool direct=observe_frame(&meta,result==ELIGIBLE);
     if (!strcmp(meta.source,config.call)) { stats.blocked++; stats.rf_reason=RF_SELF; return; }
-    if (result==ELIGIBLE && direct) {
-        char *q=strstr(packet.line,",qAO,");
-        if (q) q[3]='R';
-    }
     if (result==BLOCKED) { stats.blocked++; stats.rf_reason=meta.reason; return; }
+    if (direct) packet.line[meta.q_index]='R';
     if (!config.call[0] || stats.testing) return;
-    if (!meta.third && *meta.info==':') receive_message(meta.source,strchr(raw,':')+1,true);
+    // The local mailbox is text only. Never ACK a prefix cut short by an embedded NUL.
+    if (!meta.third && !meta.multiline && *meta.info==':' && !memchr(meta.info,0,meta.info_len)) {
+        raw[prefix+meta.info_len]=0;
+        receive_message(meta.source,raw+prefix,true);
+    }
     if (options.digi) {
         job_t j;
         if (digi_job(f,&meta,config.call,options.digi,&j)) queue_local(&j);
     }
-    if (stats.is!=IS_UP || !xQueueSend(packets,&packet,0)) {
+    online=online && stats.wifi && stats.is==IS_UP && stats.sessions==packet.session;
+    if (!online || !xQueueSend(packets,&packet,0)) {
         stats.dropped++;
-        log_packet("RF>IS",stats.is==IS_UP?"queue-full":"offline",packet.line);
+        log_bytes("RF>IS",online?"queue-full":"offline",packet.line,packet.len);
     }
 }
 
-void incoming(const char *line,void *ctx)
+void incoming(const char *line,size_t size,void *ctx)
 {
     (void)ctx;
     job_t j;
     xSemaphoreTake(lock,portMAX_DELAY);
-    decision_t d=prepare_job(&db,line,config.call,tick_ms(),&j);
+    decision_t d=prepare_job(&db,line,size,config.call,tick_ms(),&j);
     bool own=d==ACCEPT && j.kind==PERSONAL;
     if (!own) d=consider(&j,d);
     xSemaphoreGive(lock);
     if (own && !receive_message(j.from,j.info,false)) d=MALFORMED;
-    log_packet("IS RX",d!=ACCEPT?reasons[d]:own?"inbox":ready_to_gate()?"eligible":"tx-off",line);
+    log_bytes("IS RX",d!=ACCEPT?reasons[d]:own?"inbox":ready_to_gate()?"eligible":"tx-off",line,size);
 }
 
 unsigned heard_snapshot(station_t *out,unsigned index,decision_t *area)
@@ -306,7 +313,7 @@ bool next_job(job_t *j)
     if (stats.tx_active==BENCH || stats.tx_active==LOAD_TEST) {
         if (!stats.bench || !idle_channel()) return false;
         *j=(job_t){.at=tick_ms(),.kind=CAPABILITY,.epoch=stats.tx_epoch};
-        snprintf(j->info,sizeof j->info,">AIOCgate local test %u",stats.bench);
+        j->info_len=snprintf(j->info,sizeof j->info,">AIOCgate local test %u",stats.bench);
         return true;
     }
     if (!ready_to_gate()) return false;

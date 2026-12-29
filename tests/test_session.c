@@ -79,14 +79,5 @@ int main(void)
     assert(!station_id("YO0XYZ-0") && !station_id("YO0XYZ-16"));
     assert(!station_id("YO0XYZ\n") && !station_id("YO0XYZ-10 extra"));
     assert(station_id("YO0XYZ") && station_id("YO0XYZ-15"));
-    packet_t p={.when=123, .line="A1A>APRS,WIDE1-1,qAO,YO0XYZ-10:>Test\r\n"};
-    assert(!duplicate(&p));
-    strcpy(p.line,"A1A>APRS,WIDE2-1,qAO,YO0XYZ-10:>Test\r\n");
-    p.when+=29999;
-    assert(duplicate(&p));
-    p.when++;
-    assert(!duplicate(&p));
-    strcpy(p.line,"A1A>APRS,WIDE2-1,qAO,YO0XYZ-10:>Other\r\n");
-    assert(!duplicate(&p));
-    puts("PASS: position, status, timing, verified, refused, truncated, station ID, duplicate window");
+    puts("PASS: position, status, timing, verified, refused, truncated, station ID");
 }

@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import gzip
 import base64
+import json
 import re
 import struct
 import subprocess
@@ -11,6 +12,11 @@ import tempfile
 
 source=Path(__file__).resolve().parents[1]
 root=source/"dist"
+commands=source/"build-ota/compile_commands.json"
+if commands.is_file():
+    dns=[item for item in json.loads(commands.read_text()) if item["file"].endswith("/lwip/src/core/dns.c")]
+    assert len(dns)==1 and "-DDNS_MAX_TTL=0" in dns[0]["command"].split()
+    print("PASS: lwIP DNS caching disabled in firmware build")
 for entry in (root/"SHA256SUMS").read_text().splitlines():
     digest,name=entry.split()
     assert hashlib.sha256((root/name).read_bytes()).hexdigest()==digest

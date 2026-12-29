@@ -184,14 +184,14 @@ static void status(void)
     lan_address(ip);
     const char *state[]={"off","waiting","login","verified","rejected","unexpected"};
     printf("IGATE v=1 ms=%lld mode=%s rx=%u audio_ms=%llu peak=%u errors=%u "
-           "wifi=%u reason=%u is=%s good=%u bad=%u blocked=%u dup=%u dropped=%u sent=%u call=%s "
+           "wifi=%u reason=%u is=%s good=%u bad=%u blocked=%u dup=0 dropped=%u sent=%u call=%s "
            "beacon=%u positions=%u reports=%u chip=%d rssi=%d "
            "fw=%s rms=%u clip_ppm=%u dcd=%u clear=%u noise=%u "
            "hid=%u ptt=%u txmode=%u tx=%u tx_err=%u bench=%u bench_ok=%u stage=%u usb_rc=%d underrun=%u "
            "eligible=%u refused=%u decision=%s rf_reason=%s minheap=%u ip=%s web=%u http=%u ota=%u telemetry=%u samples=%u trial=%u level=%u lead=%u tail=%u usb_starts=%u wifi_losses=%u sessions=%u tx_saved=%u tx_pending=%u tx_save_error=%u\n",
            esp_timer_get_time()/1000,config.call[0]?"gate":config.ssid[0]?"wifi":"local",
            stats.rx,1000ULL*stats.audio_seconds,stats.peak,stats.audio_errors,stats.wifi,stats.wifi_error,
-           state[stats.is],stats.good,stats.bad,stats.blocked,stats.duplicates,stats.dropped,stats.sent,
+           state[stats.is],stats.good,stats.bad,stats.blocked,stats.dropped,stats.sent,
            config.call[0] ? config.call : "-",position[0]!=0,stats.positions,stats.reports,
            stats.chip,stats.rssi,esp_app_get_description()->version,stats.rms,stats.clip_ppm,stats.dcd,stats.idle,tuning.noise,
            stats.hid,stats.ptt,stats.tx_active,stats.tx,stats.tx_err,stats.bench,stats.bench_ok,

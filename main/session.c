@@ -12,7 +12,11 @@
 
 bool send_text(int fd, const char *s)
 {
-    size_t n=strlen(s);
+    return send_bytes(fd,s,strlen(s));
+}
+
+bool send_bytes(int fd, const char *s,size_t n)
+{
     while (n) {
         ssize_t sent=send(fd,s,n,0);
         if (sent<0 && errno==EINTR) continue;

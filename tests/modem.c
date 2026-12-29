@@ -13,9 +13,8 @@ static void on_frame(const uint8_t *f,unsigned len)
 {
     if (raw) {
         if (len>=2 && ax25_crc(f,len)==0xf0b8) {
-            char text[LINE_SIZE];
             rf_meta_t meta;
-            result_t state=inspect_packet(f,len,"YO0RX-10",text,&meta);
+            result_t state=inspect_packet(f,len,"YO0RX-10",NULL,&meta);
             routed+=state==ELIGIBLE;
             if (state==ELIGIBLE) {
                 route_t one={0};
@@ -34,9 +33,9 @@ static void on_frame(const uint8_t *f,unsigned len)
         }
         return;
     }
-    char line[LINE_SIZE];
-    result_t r=format_packet(f,len,"YO0RX-10",line);
-    if (r==ELIGIBLE) fputs(line,stdout);
+    packet_t packet;
+    result_t r=inspect_packet(f,len,"YO0RX-10",&packet,NULL);
+    if (r==ELIGIBLE) fwrite(packet.line,1,packet.len,stdout);
     else if (r==BLOCKED) puts("[blocked]");
 }
 

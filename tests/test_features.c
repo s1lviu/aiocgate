@@ -8,7 +8,10 @@ static bool admin_http(void) { return plain_http; }
 #include "profile.c"
 #include <errno.h>
 #include <stdlib.h>
+#include <netdb.h>
+#include <netinet/tcp.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 tuning_t tuning={.noise=120};
@@ -67,11 +70,43 @@ static int pop_one(raw_t *out)
 #include "kiss_client.h"
 #undef xQueueReceive
 
-static int primary,spare;
+// Exercise the real connect path with a different simulated pool address each time.
+static unsigned lookups;
+static struct sockaddr_in answer;
+static struct addrinfo result;
+static int resolve(const char *host,const char *port,const struct addrinfo *hints,struct addrinfo **out)
+{
+    assert(!strcmp(host,options.host[lookups%2]) && !strcmp(port,"14580"));
+    assert(hints->ai_family==AF_INET && hints->ai_socktype==SOCK_STREAM);
+    answer.sin_addr.s_addr=++lookups;
+    result=(struct addrinfo){.ai_family=AF_INET,.ai_socktype=SOCK_STREAM,
+        .ai_addrlen=sizeof answer,.ai_addr=(struct sockaddr *)&answer};
+    *out=&result;
+    return 0;
+}
+#define getaddrinfo resolve
+#define freeaddrinfo(a) assert(a==&result)
+#define socket(...) 12
+#define close(fd) assert((fd)==12)
+#define setsockopt(fd,level,name,val,len) ((void)(fd),(void)(level),(void)(name),(void)(val),(void)(len),0)
+#define connect(fd,addr,len) (assert((fd)==12 && ((struct sockaddr_in *)(addr))->sin_addr.s_addr==lookups),0)
+#define connect_is connect_pool
+#include "resolve.h"
+#undef connect_is
+#undef connect
+#undef setsockopt
+#undef socket
+#undef close
+#undef freeaddrinfo
+#undef getaddrinfo
+
+static int primary,spare,open_fd;
 static int connect_is(unsigned index)
 {
-    assert(index<2 && options.host[index][0]);
-    return index || primary!=-2 ? (int)index+10:-1;
+    assert(!open_fd && index<2 && options.host[index][0]);
+    if (!index && primary==-2) return -1;
+    open_fd=(int)index+10;
+    return open_fd;
 }
 int serve_is(int fd)
 {
@@ -80,12 +115,16 @@ int serve_is(int fd)
     if (rc==1) vTaskDelay(16000);
     return rc==2?1:rc;
 }
-#define close(fd) assert((fd)==10 || (fd)==11)
+#define close(fd) do { assert((fd)==open_fd); open_fd=0; } while (0)
 #include "servers.h"
 #undef close
 
 static void profiles(void)
 {
+    assert(!strcmp(options.host[0],"rotate.aprs2.net"));
+    stats.wifi=1;
+    for (unsigned i=0;i<4;i++) assert(connect_pool(i%2)==12 && lookups==i+1);
+    puts("PASS: new DNS result on each primary and fallback connection");
     memset(config.reserved,0,sizeof config.reserved);
     strcpy(config.ssid,"demo");strcpy(config.password,"dummy-test");
     char setup[]="\n\nYO0GW-10\n\n4500.00N\n02500.00E\nVHF\nAIOC \"demo\"\neuro.aprs2.net\n14580\nnoam.aprs2.net\n14580\n1\n10\n3\n2";
@@ -126,7 +165,7 @@ static void profiles(void)
     }
     primary=spare=-1;assert(try_servers()==-1);
     options.host[1][0]=0;
-    assert(try_servers()==-1 && !stats.is_server);
+    assert(try_servers()==-1 && !stats.is_server && !open_fd);
     options=trial.opts;
     puts("PASS: profile retention, public fields, fallback host, trial success and rollback on failure");
 }
@@ -148,15 +187,15 @@ static void messaging(void)
     char cmd[]="IS\nYO0MOB-7\nHello";
     assert(mail_command(cmd) && station_tick(fd[0]));
     expect(fd[1],"YO0GW-10>APZAIG,TCPIP*::YO0MOB-7 :Hello{0001\r\n");
-    incoming("YO0FAKE>APRS,TCPIP*,qAC,TEST::YO0GW-10 :ack0001",NULL);
+    INCOMING("YO0FAKE>APRS,TCPIP*,qAC,TEST::YO0GW-10 :ack0001");
     assert(pending_message(1,false));
     vTaskDelay(45000);
     assert(station_tick(fd[0]));
     expect(fd[1],"YO0GW-10>APZAIG,TCPIP*::YO0MOB-7 :Hello{0001\r\n");
-    incoming("YO0MOB-7>APRS,TCPIP*,qAC,TEST::YO0GW-10 :ack0001",NULL);
+    INCOMING("YO0MOB-7>APRS,TCPIP*,qAC,TEST::YO0GW-10 :ack0001");
     mail_t m;
     assert(read_message(0,&m) && m.state==ACKED && m.attempts==2 && !pending_message(1,false));
-    incoming("YO0MOB-7>APRS,TCPIP*,qAC,TEST::YO0GW-10 :Primit{33",NULL);
+    INCOMING("YO0MOB-7>APRS,TCPIP*,qAC,TEST::YO0GW-10 :Primit{33");
     assert(station_tick(fd[0]) && !used);
     expect(fd[1],"YO0GW-10>APZAIG,TCPIP*::YO0MOB-7 :ack33\r\n");
     assert(receive_message("YO0MOB-7",":YO0GW-10 :Primit{33",false));
@@ -209,11 +248,17 @@ static void messaging(void)
 
 #include "afsk.h"
 static unsigned decoded;
+static const char binary[]=">abc\0\xff\x1c  \r\nsecond";
 static void on_frame(const uint8_t *f,unsigned n)
 {
-    char line[LINE_SIZE];
-    if (format_packet(f,n,config.call,line)==ELIGIBLE) {
-        assert(strstr(line,"YO0MOB-7>APRS,YO0GW-10*,WIDE2-1,qAO,YO0GW-10:>Test"));
+    packet_t pkt;
+    rf_meta_t m;
+    if (inspect_packet(f,n,config.call,&pkt,&m)==ELIGIBLE) {
+        if (m.raw_len==sizeof binary-1) {
+            const char expected[]="YO0MOB-7>APRS,YO0GW-10*,WIDE2-1,qAO,YO0GW-10:>abc\0\xff\x1c  \r\n";
+            assert(!memcmp(m.info,binary,m.raw_len));
+            assert(pkt.len==sizeof expected-1 && !memcmp(pkt.line,expected,pkt.len));
+        } else assert(strstr(pkt.line,"YO0MOB-7>APRS,YO0GW-10*,WIDE2-1,qAO,YO0GW-10:>Test"));
         decoded++;
     }
 }
@@ -236,6 +281,36 @@ static void fill(uint8_t *frame,const char *src,const char *via)
     frame[35]=crc;frame[36]=crc>>8;
 }
 static unsigned seen;
+static void binary_digi(void)
+{
+    uint8_t f[30+sizeof binary-1+2];
+    fill(f,"YO0MOB-7","WIDE1-1");
+    memcpy(f+30,binary,sizeof binary-1);
+    unsigned crc=~ax25_crc(f,sizeof f-2);
+    f[sizeof f-2]=crc;
+    f[sizeof f-1]=crc>>8;
+    rf_meta_t m;
+    job_t j;
+    assert(inspect_packet(f,sizeof f,config.call,NULL,&m)==ELIGIBLE);
+    assert(digi_job(f,&m,config.call,1,&j) && j.info_len==sizeof binary-1);
+    route_t r={0};
+    j.at=100;
+    tx_started(&r,&j,100);
+    assert(recheck(&r,&j,101)==REPEAT);
+    j.info[5]^=1;
+    assert(recheck(&r,&j,101)==ACCEPT);
+    j.info[5]^=1;
+    unsigned before=decoded;
+    afsk_reset();
+    assert(afsk_via(config.call,j.info,j.info_len,j.addresses,j.addr_len,2000,300,50,play,NULL));
+    for (int i=0;i<800;i++) afsk_sample(0);
+    assert(decoded==before+1);
+    pack_address(f+7,config.call,false);
+    assert(kiss_job(f,30+m.info_len,config.call,&j) && j.info_len==m.info_len);
+    assert(!memcmp(j.info,binary,j.info_len));
+    assert(!kiss_job(f,sizeof f-2,config.call,&j));
+    puts("PASS: binary KISS and digipeating, full AX.25 information, first line on IS, exact repeat check");
+}
 static void collect(const uint8_t *f,unsigned n)
 {
     assert(n==3 && f[0]==0xc0 && f[1]==0xdb && f[2]==0);
@@ -246,9 +321,8 @@ static void routing(void)
     vTaskDelay(31000);
     uint8_t f[37],enc[KISS_MAX];
     fill(f,"YO0MOB-7","WIDE1-1");
-    char line[LINE_SIZE];
     rf_meta_t m;
-    assert(inspect_packet(f,sizeof f,config.call,line,&m)==ELIGIBLE);
+    assert(inspect_packet(f,sizeof f,config.call,NULL,&m)==ELIGIBLE);
     job_t job;
     assert(!digi_job(f,&m,config.call,0,&job) && !digi_job(f,&m,config.call,2,&job));
     assert(digi_job(f,&m,config.call,1,&job));
@@ -258,7 +332,7 @@ static void routing(void)
     vTaskDelay(1000);
     assert(next_job(&job) && job.kind==DIGI && commit_job(&job,true));
     afsk_reset();
-    assert(afsk_via(config.call,job.info,job.addresses,job.addr_len,2000,300,50,play,NULL));
+    assert(afsk_via(config.call,job.info,job.info_len,job.addresses,job.addr_len,2000,300,50,play,NULL));
     for (int i=0;i<800;i++) afsk_sample(0);
     assert(decoded);
     complete_job(&job,true);
@@ -266,7 +340,7 @@ static void routing(void)
     receive_frame(f,sizeof f);
     assert(!used && stats.last_reason==REPEAT);
     fill(f,"YO0MOB-7",config.call);
-    assert(inspect_packet(f,sizeof f,config.call,line,&m)==ELIGIBLE && digi_job(f,&m,config.call,2,&job));
+    assert(inspect_packet(f,sizeof f,config.call,NULL,&m)==ELIGIBLE && digi_job(f,&m,config.call,2,&job));
     m.repeated=true;assert(!digi_job(f,&m,config.call,3,&job));
     fill(f,config.call,"WIDE1-1");
     assert(kiss_job(f,35,config.call,&job) && job.kind==KISS_DATA);
@@ -318,9 +392,11 @@ int main(void)
     profiles();
     messaging();
     routing();
-    log_packet("IS RX","invalid","abc\"\\\x01\xff");
+    binary_digi();
+    const char log[]="abc\"\\\x01\xff\0after  ";
+    log_bytes("IS RX","invalid",log,sizeof log-1);
     httpd_req_t req;
-    assert(json_activity(&req)==ESP_OK && strstr(req.body,"\\\\x01") && strstr(req.body,"ackAB"));
+    assert(json_activity(&req)==ESP_OK && strstr(req.body,"\\\\x01\\\\xFF\\\\x00after  ") && strstr(req.body,"ackAB"));
     printf("ACTIVITY %s\n",req.body);
     for (unsigned i=0;i<20;i++) log_packet("RX","valid",">test");
     log_entry_t e;
